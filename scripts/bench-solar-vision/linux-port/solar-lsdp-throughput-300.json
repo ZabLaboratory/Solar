@@ -1,0 +1,14 @@
+{
+  "verdict": "PASS",
+  "applied": 300,
+  "count": 300,
+  "wallMs": 7194.8,
+  "mutationsPerS": 41.7,
+  "finalCounter": "0300/0512",
+  "expected": "0300/0512",
+  "stateHash": "tree-sha256:42eb80e54edaba0bde5ea5e82bc992995ff98e308a353542d439b941bb86efd8",
+  "localHash": "tree-sha256:42eb80e54edaba0bde5ea5e82bc992995ff98e308a353542d439b941bb86efd8",
+  "dateUtc": "2026-12-08T12:20Z",
+  "binary": "lsdpd 5.2M, lsdp-native 0.0.0-draft.2, Linux x86_64",
+  "note": "Sequential round-trip: each mutation awaits receipt + applied_change notification + local hash recompute. ~24 ms/mutation latency, not pipelined throughput."
+}
