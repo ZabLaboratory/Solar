@@ -13,6 +13,17 @@ Local qualification verdict (5 October 2026):
 `PASS_LOCAL_READY_FOR_PRISM_INTEGRATION` — ready for Prism integration, not a
 production claim. See [local maturity and evidence](docs/development/maturity.md).
 
+## Documentation
+
+All documentation lives under [`docs/`](docs/README.md): architecture
+([overview](docs/architecture/overview.md)), decisions
+([ADR-002](docs/adr/ADR-002-solar-vision-single-render-path.md),
+[ADR-003](docs/adr/ADR-003-lsdp-tcp-only.md)), contracts, runbooks
+([Prism integration](docs/runbooks/prism-integration.md),
+[render incident](docs/runbooks/incident-render.md)), the
+[Solar / Vision security proposal](docs/proposals/solar-vision-security.md)
+and [work items](docs/work-items.md).
+
 ## What Solar is
 
 Solar is the host-side LSDP scene client for Zab broadcast hosts. The native
