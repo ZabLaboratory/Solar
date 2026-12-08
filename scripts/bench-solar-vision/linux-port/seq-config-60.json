@@ -1,0 +1,371 @@
+{
+  "source": "native-burst-scene.lsml",
+  "width": 1280,
+  "height": 720,
+  "steps": [
+    {
+      "id": "0001",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0001/0512"
+      }
+    },
+    {
+      "id": "0002",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0002/0512"
+      }
+    },
+    {
+      "id": "0003",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0003/0512"
+      }
+    },
+    {
+      "id": "0004",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0004/0512"
+      }
+    },
+    {
+      "id": "0005",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0005/0512"
+      }
+    },
+    {
+      "id": "0006",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0006/0512"
+      }
+    },
+    {
+      "id": "0007",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0007/0512"
+      }
+    },
+    {
+      "id": "0008",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0008/0512"
+      }
+    },
+    {
+      "id": "0009",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0009/0512"
+      }
+    },
+    {
+      "id": "0010",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0010/0512"
+      }
+    },
+    {
+      "id": "0011",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0011/0512"
+      }
+    },
+    {
+      "id": "0012",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0012/0512"
+      }
+    },
+    {
+      "id": "0013",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0013/0512"
+      }
+    },
+    {
+      "id": "0014",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0014/0512"
+      }
+    },
+    {
+      "id": "0015",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0015/0512"
+      }
+    },
+    {
+      "id": "0016",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0016/0512"
+      }
+    },
+    {
+      "id": "0017",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0017/0512"
+      }
+    },
+    {
+      "id": "0018",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0018/0512"
+      }
+    },
+    {
+      "id": "0019",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0019/0512"
+      }
+    },
+    {
+      "id": "0020",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0020/0512"
+      }
+    },
+    {
+      "id": "0021",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0021/0512"
+      }
+    },
+    {
+      "id": "0022",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0022/0512"
+      }
+    },
+    {
+      "id": "0023",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0023/0512"
+      }
+    },
+    {
+      "id": "0024",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0024/0512"
+      }
+    },
+    {
+      "id": "0025",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0025/0512"
+      }
+    },
+    {
+      "id": "0026",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0026/0512"
+      }
+    },
+    {
+      "id": "0027",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0027/0512"
+      }
+    },
+    {
+      "id": "0028",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0028/0512"
+      }
+    },
+    {
+      "id": "0029",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0029/0512"
+      }
+    },
+    {
+      "id": "0030",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0030/0512"
+      }
+    },
+    {
+      "id": "0031",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0031/0512"
+      }
+    },
+    {
+      "id": "0032",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0032/0512"
+      }
+    },
+    {
+      "id": "0033",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0033/0512"
+      }
+    },
+    {
+      "id": "0034",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0034/0512"
+      }
+    },
+    {
+      "id": "0035",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0035/0512"
+      }
+    },
+    {
+      "id": "0036",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0036/0512"
+      }
+    },
+    {
+      "id": "0037",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0037/0512"
+      }
+    },
+    {
+      "id": "0038",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0038/0512"
+      }
+    },
+    {
+      "id": "0039",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0039/0512"
+      }
+    },
+    {
+      "id": "0040",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0040/0512"
+      }
+    },
+    {
+      "id": "0041",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0041/0512"
+      }
+    },
+    {
+      "id": "0042",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0042/0512"
+      }
+    },
+    {
+      "id": "0043",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0043/0512"
+      }
+    },
+    {
+      "id": "0044",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0044/0512"
+      }
+    },
+    {
+      "id": "0045",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0045/0512"
+      }
+    },
+    {
+      "id": "0046",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0046/0512"
+      }
+    },
+    {
+      "id": "0047",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0047/0512"
+      }
+    },
+    {
+      "id": "0048",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0048/0512"
+      }
+    },
+    {
+      "id": "0049",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0049/0512"
+      }
+    },
+    {
+      "id": "0050",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0050/0512"
+      }
+    },
+    {
+      "id": "0051",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0051/0512"
+      }
+    },
+    {
+      "id": "0052",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0052/0512"
+      }
+    },
+    {
+      "id": "0053",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0053/0512"
+      }
+    },
+    {
+      "id": "0054",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0054/0512"
+      }
+    },
+    {
+      "id": "0055",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0055/0512"
+      }
+    },
+    {
+      "id": "0056",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0056/0512"
+      }
+    },
+    {
+      "id": "0057",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0057/0512"
+      }
+    },
+    {
+      "id": "0058",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0058/0512"
+      }
+    },
+    {
+      "id": "0059",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0059/0512"
+      }
+    },
+    {
+      "id": "0060",
+      "patch": {
+        "__lit.text.text_msxz43eh_1": "0060/0512"
+      }
+    }
+  ],
+  "fonts": [
+    "figtree-variable.ttf"
+  ],
+  "frames_dir": "/home/hatch/workspace/goals/banc-de-test-isol-solar-vision-zabrender/files/bench/linux-port/frames"
+}
