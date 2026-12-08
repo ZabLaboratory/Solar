@@ -1,5 +1,11 @@
 # Scene runtime feature map
 
+> **Status — last verified 2026-12-08.** `@zablab/solar` v3.0.1, last commit
+> 2026-11-21 (PR #90). Active, qualified locally
+> (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 Oct 2026), not yet integrated
+> into Prism. Solar is the host-side LSDP client; Vision is the only renderer
+> — one render path, not two engines. See the [README](../../README.md).
+
 Solar has one scene path: LSDP state plus an exact ZabCanvas LSMLZ revision,
 rendered by Vision. Scene source identity comes from the server snapshot; Solar
 does not resolve or compile a RenderBundle.
@@ -69,3 +75,4 @@ Qualification and maturity: docs/runbooks/qualification.md and docs/development/
 
 Derived file/symbol/import/consumer index: [code-map](code-map.md).
 Maintenance and historical-tool boundaries: [Solar tooling](../../scripts/README.md).
+
