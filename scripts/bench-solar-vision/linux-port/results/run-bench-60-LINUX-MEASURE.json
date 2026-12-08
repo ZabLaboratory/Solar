@@ -1,0 +1,26 @@
+{
+  "verdict": "MEASURED",
+  "dateUtc": "2026-12-08T12:37:10.285Z",
+  "adapter": "llvmpipe (LLVM 17.0.6, 256 bits)",
+  "backend": "Vulkan",
+  "initializationMs": 537.506354,
+  "steps": 60,
+  "wallMs": 5437.6,
+  "stepsPerS": 11,
+  "patchMs": {
+    "p50": 0.312,
+    "p95": 0.5139
+  },
+  "renderAndPatchMs": {
+    "p50": 84.5128,
+    "p95": 122.4891
+  },
+  "distinctPngs": 60,
+  "lastPngExists": true,
+  "criteria": {
+    "C1_mutations_per_s_ge_300": false,
+    "C2_distinct_states_per_s_ge_120": false,
+    "C4_zero_drop_resync": true
+  },
+  "note": "render_sequence rend pas a pas sans horloge de presentation: stepsPerS mesure le cout patch+rendu, pas une cadence de presentation. Voir LINUX-PORT-REPORT.md."
+}
