@@ -1,5 +1,11 @@
 # Cache de sources immuables
 
+> **Statut — dernière vérification : 2026-12-08.** `@zablab/solar` v3.0.1,
+> dernier commit 2026-11-21 (PR #90). Actif, qualifié localement, pas encore
+> intégré à Prism. Solar est le client LSDP côté hôte ; Vision est le seul
+> moteur de rendu — un seul chemin de rendu, pas deux moteurs. Voir le
+> [README](../../README.md).
+
 Propriétaires : src/scenes/cache.ts, startup.ts et browser-store.ts ; stockage
 Node : src/server/scene-store.ts ; démarrage servi : src/host-entry.ts.
 
@@ -87,3 +93,4 @@ Voir [maturité et certificat](maturity.md).
 Tests : scene-cache.test.ts, scene-store.test.ts, startup-cache.test.ts. check:source-usage couvre les
 modules accessibles depuis les quatre entrées ; tsc/eslint couvrent les symboles.
 Cette analyse ne promet pas de détecter tous les usages externes/dynamiques.
+
