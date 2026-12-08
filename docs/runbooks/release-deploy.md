@@ -1,3 +1,5 @@
+> **Statut — dernière vérification : 2026-12-08.** `@zablab/solar` v3.0.1. Voir l'[index docs](../README.md).
+
 # Solar release and deployment contract
 
 Owner: Solar packaging; Orion and the application own installation/activation. Source of
