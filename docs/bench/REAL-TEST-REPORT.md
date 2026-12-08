@@ -110,8 +110,11 @@ prototype simulé.
    `mesa-vulkan-drivers` + `libvulkan-dev` (lavapipe, pour donner un
    adaptateur Vulkan logiciel à wgpu), et téléchargement de
    `rustup-init` (Rust 1.93, édition 2024 exigée par le workspace).
-   **Statut au moment de la rédaction : commande toujours en cours,
-   résultat non encore reçu.** Commandes exactes consignées en §6.
+   **Statut final : commande interrompue (SIGTERM) après ~7 min, sans
+   rien installer** — vérifié après coup : pas de
+   `/usr/share/vulkan/icd.d`, pas de `/tmp/rustup-init`, paquets
+   `mesa-vulkan-drivers` / `libvulkan-dev` absents, pas de cargo.
+   L'installation est à relancer entièrement (voir §6).
 3. ✅ Archive source Vision téléchargée via l'API GitHub authentifiée
    (`lumencast-vision`, branche main, 28 113 191 o, tarball).
 4. 🛑 **Arrêt — contrôle de sécurité.** L'archive a échoué au contrôle
@@ -216,7 +219,8 @@ Tesseract à `C:\Program Files\Tesseract-OCR\tesseract.exe` ;
 code source Vision sur cette VM (voir §3).
 
 ```bash
-# 1. Toolchain + Vulkan logiciel (commandes déjà lancées, à vérifier) :
+# 1. Toolchain + Vulkan logiciel (tentative du 2026-12-08 interrompue
+#    par SIGTERM sans rien installer — à relancer entièrement) :
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y mesa-vulkan-drivers libvulkan-dev
 curl -sSf -o /tmp/rustup-init https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init
