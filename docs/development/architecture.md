@@ -1,15 +1,19 @@
-# Solar responsibilities and extension boundaries
+# Solar — Architecture (développement)
 
-> **Status — last verified 2026-12-08.** `@zablab/solar` v3.0.1, last commit
-> 2026-11-21 (PR #90). Active, qualified locally
-> (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 Oct 2026), not yet integrated
-> into Prism. Solar is the host-side LSDP client; Vision is the only renderer
-> — one render path, not two engines. See the [README](../../README.md).
+> **Statut — dernière vérification : 2026-12-08.** `@zablab/solar` v3.0.1,
+> dernier commit lu `1bbb975d` (2026-12-08, docs), dernier commit
+> fonctionnel 2026-11-21 (PR #90). Actif, qualifié localement
+> (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 octobre 2026), pas encore
+> intégré à Prism. Solar est le client LSDP côté hôte ; Vision est le seul
+> moteur de rendu — un seul chemin de rendu, pas deux moteurs. Voir le
+> [README](../../README.md).
 
-Solar is one renderer with three entry boundaries: the ESM mount API, standalone browser
-host, and Node reception host. Program and Preview subscribe to different native resources;
-they have independent renderer instances and may share immutable source/cache/capture adapters.
-Scene identity comes from the native document, never from an obsolete URL scene selector.
+Solar est un renderer avec trois frontières d'entrée : l'API ESM `mount()`,
+l'hôte navigateur standalone, et l'hôte de réception Node. Program et
+Preview souscrivent à des ressources natives différentes ; elles ont des
+instances de renderer indépendantes et peuvent partager les adaptateurs
+immuables source / cache / capture. L'identité de scène vient du document
+natif, jamais d'un sélecteur de scène d'URL obsolète.
 
 ```mermaid
 flowchart LR
@@ -23,48 +27,54 @@ flowchart LR
   Vision --> Front[complete front canvas for CEF]
 ```
 
-| Responsibility                                                         | Owner / extension rule                                                                                                                                                             |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public mount/options and host configuration                            | Root README, `src/index.ts`, `src/types/index.ts`, `src/mount.ts`, HTML entries. Test selection uses `nativeLSDP.selector`; removed `scene`/`testSession` options had no consumer. |
-| Immutable source, revision/asset/Blue pins and bounded cache           | [scenes](../../src/scenes/README.md). Extend `SceneSourceProvider`/`SceneSourceStore`; live variants never enter the immutable cache.                                              |
-| Native checksums, Merkle integrity and atomic operations               | [internal](../../src/internal/README.md). Share normative primitives between browser and Node; keep transport bytes and integrity checks intact.                                   |
-| Renderer state machine, coalescing, media, animations and compensation | [engine](../../src/engine/README.md). Add presentation behavior at its existing owner; ordered commands drain scalar frames.                                                       |
-| Capture mapping and receive-only rooms/slots                           | [sources](../../src/sources/README.md), [peer viewer](../../src/peer-viewer/README.md). Add a host adapter, preserve stream/bitmap ownership and explicit empty slots.             |
-| Receiver process, resources, readiness and child recovery              | [server](../../src/server/README.md). The application owns startup/shutdown; browser code never creates a daemon.                                                                  |
-| Installation-only upstream compatibility                               | [peer installer](../../scripts/peer-viewer/README.md). Only consumed WebRTC modules may be patched; no legacy renderer corrections.                                                |
-| Build/discovery/qualification                                          | [tools](../../scripts/README.md). Current tools have owners; phase-specific generators remain with historical evidence.                                                            |
+| Responsabilité | Propriétaire / règle d'extension |
+|---|---|
+| API publique `mount()` / options et configuration hôte | `src/index.ts`, `src/types/index.ts`, `src/mount.ts`, entrées HTML. La sélection de test utilise `nativeLSDP.selector` ; les options `scene` / `testSession` supprimées n'avaient pas de consommateur. |
+| Source immuable, épingles révision / asset / Blue, cache borné | `src/scenes/`. Étendre `SceneSourceProvider` / `SceneSourceStore` ; les variantes live n'entrent jamais dans le cache immuable. |
+| Checksums natifs, intégrité Merkle, opérations atomiques | `src/internal/`. Partager les primitives normatives entre navigateur et Node ; garder intacts les octets de transport et les vérifications d'intégrité. |
+| Machine à états du renderer, coalescing, média, animations, compensation | `src/engine/`. Ajouter le comportement de présentation chez son propriétaire existant ; les commandes ordonnées drainent les frames scalaires. |
+| Mapping de capture et rooms / slots receive-only | `src/sources/`, `src/peer-viewer/`. Ajouter un adaptateur hôte, préserver la propriété stream / bitmap et les slots explicitement vides. |
+| Processus récepteur, ressources, readiness, récupération enfant | `src/server/`. L'application possède démarrage / arrêt ; le code navigateur ne crée jamais de daemon. |
+| Compatibilité amont, installation uniquement | `scripts/peer-viewer/`. Seuls les modules WebRTC consommés peuvent être patchés ; aucune correction de renderer legacy. |
+| Build / découverte / qualification | `scripts/`. Les outils courants ont des propriétaires ; les générateurs spécifiques à une phase restent avec les preuves historiques. |
 
-The lifecycle roots keep related state and callback ownership together: splitting them by
-line count would obscure generation, cancellation and compensation. Every handwritten file
-remains within the 1,000-line policy; generated lock/WASM glue have individual exceptions.
-No generic utility drawer or alternate renderer is retained.
-Formatting excludes generated maps, lockfiles, historical evidence and byte-pinned
-upstream runtime files through `.prettierignore`; their dedicated generators/pin checks
-remain authoritative.
+Les racines de lifecycle gardent ensemble l'état lié et la propriété des
+callbacks : les découper par nombre de lignes obscurcirait génération,
+annulation et compensation. Chaque fichier manuscrit reste dans la politique
+de 1000 lignes ; les lockfiles / colles WASM générées ont des exceptions
+individuelles. Aucun tiroir d'utilitaires générique ni renderer alternatif
+n'est conservé. Le formatage exclut cartes générées, lockfiles, preuves
+historiques et fichiers runtime amont épinglés par octet via
+`.prettierignore` ; leurs générateurs dédiés et vérifications d'épingle
+restent l'autorité.
 
-Blue validation belongs to ZabCanvas and execution to Orion. Solar checks source identity,
-manifest integrity, transport state and execution/presentation receipts; it does not decide
-whether a Blue's business result is true. Application startup, capability provisioning,
-credential renewal and durable per-account storage policy remain host responsibilities.
+La validation Blue appartient à ZabCanvas et l'exécution à Orion. Solar
+vérifie l'identité source, l'intégrité du manifeste, l'état de transport et
+les reçus d'exécution / présentation ; il ne décide pas si le résultat
+métier d'une Blue est vrai. Le démarrage applicatif, le provisionnement de
+capacités, le renouvellement de credentials et la politique de stockage
+durable par compte restent des responsabilités de l'hôte.
 
-Mutation application and rendering start at the native LSDP reception boundary.
-Solar verifies/applies received state and Vision presents it without reading
-producer control state or awaiting Orion. Mutation events carry native identity
-and presentation progress, without producer projections. Explicit scene-selection
-coordination is separate from this contract.
+L'application des mutations et le rendu commencent à la frontière de
+réception LSDP native. Solar vérifie / applique l'état reçu et Vision le
+présente sans lire l'état de contrôle producteur ni attendre Orion. Les
+événements de mutation portent l'identité native et la progression de
+présentation, sans projections producteur. La coordination explicite de la
+sélection de scène est séparée de ce contrat.
 
-[The generated code map](code-map.md) covers each source file, symbols, imports/dependencies,
-product consumers, nearest owner and direct tests. Query the live graph with
-`npm run code:read -- <path-or-symbol>` / `npm run code:find -- <query>`; regenerate with
-`npm run code:map`. Static usage is checked separately from emitted source maps, byte pins,
-unit contracts, installed packaging and actual CEF evidence.
+La carte de code générée ([code-map.md](code-map.md)) couvre chaque fichier
+source, symboles, imports / dépendances, consommateurs produit, propriétaire
+le plus proche et tests directs. Interroger le graphe live avec
+`npm run code:read -- <path-or-symbol>` / `npm run code:find -- <query>` ;
+régénérer avec `npm run code:map`. L'usage statique est vérifié séparément
+des source maps émises, des épingles par octet, des contrats unitaires, du
+packaging installé et des preuves CEF réelles.
 
-Validation: `npm run check:architecture`, `npm run test:architecture`, lint/types/unit tests,
-build/layout/bundle/native pins and the relevant installed/CEF driver. The historical ADR
-records a prior implementation; it is not the current operational contract.
-
-The [5 October 2026 maintenance audit](../../evidence/local-20261005-solar-audit/forge/20261005T184644Z-audit.md)
-records the removals, retained public contracts, installation compatibility hashes and
-current documentation checks. Its scope is local Solar; the CEF evidence remains attached
-to its qualified renderer bytes.
-
+Validation : `npm run check:architecture`, `npm run test:architecture`,
+lint / types / tests unitaires, build / layout / bundle / épingles natives
+et le driver installé / CEF pertinent. L'audit de maintenance du 5 octobre
+2026 (`evidence/local-20261005-solar-audit/forge/20261005T184644Z-audit.md`)
+consigne les suppressions, les contrats publics conservés, les hashes de
+compatibilité d'installation et les vérifications de documentation
+courantes. Son périmètre est Solar local ; la preuve CEF reste attachée à
+ses octets de renderer qualifiés.
