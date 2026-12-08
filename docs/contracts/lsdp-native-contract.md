@@ -1,0 +1,53 @@
+# Contrat LSDP natif (tel qu'utilisé par Solar)
+
+> **Statut — dernière vérification : 2026-12-08.** Wire :
+> **LSDP-TCP/2.0-draft2**. Serveur : serveur LSDP natif Rust
+> (`Lumencast/lumencast-lsdp-native`, `lsdpd`). Ce n'est **pas** LSDP/1
+> (WebSocket JSON, spec publiée). Voir
+> [ADR-003](../adr/ADR-003-lsdp-tcp-only.md).
+
+## 1. Ce que Solar attend du serveur
+
+- Une ressource LSML complète, lue via la binding WebSocket draft2 du
+  serveur Rust.
+- Un snapshot de ressource fragmenté, puis un abonnement au hash Merkle
+  de ce snapshot.
+- Des notifications atomiques `lsdp.apply/1`, appliquées dans l'ordre,
+  avec vérification de tous les hashes intermédiaires et sans
+  resynchronisation dans le cas nominal (512 transactions distinctes
+  cadencées sur 2500 ms dans la qualification du 5 octobre 2026).
+- Des reçus natifs (ACK) identifiant transaction et état.
+
+## 2. Ce que Solar fournit au serveur
+
+- `nativeLSDP: { url, resource, selector? }` (requis par `mount()`).
+  `selector` épingle une entrée dans `solar/generations` ou
+  `solar/sessions` ; les entrées non liées ne redirigent jamais le
+  renderer. Les sessions de test souscrivent à `solar/sessions` avec
+  l'ID de session API Orion réel comme sélecteur ; fermer cette entrée
+  efface le renderer.
+- Program et Preview utilisent des ressources distinctes, stables par rôle.
+
+## 3. Règles de reprise
+
+- Un snapshot devenu périmé pendant la préparation du rendu est relu
+  (quatre tentatives bornées, vérifications de hash intactes).
+- Une transaction d'issue incertaine n'est pas réémise sous une nouvelle
+  identité.
+- La reprise démontrée dans la qualification est dans la validité des
+  références réelles (cinq minutes) et de la readiness (une minute) ;
+  aucune autorité Blue hors ligne indéfinie n'est ajoutée.
+
+## 4. Hors contrat
+
+- Le flux mTLS / delegation broker n'a pas été exercé dans la
+  qualification du 5 octobre 2026.
+- Le 404 obtenu avec le bearer opérateur sur un locator broker-only est
+  le refus attendu ; il ne prouve pas une absence d'artefacts.
+- La livraison exhaustive en rafale immédiate du tampon d'abonnement
+  natif et le temps interne d'application du serveur ne sont pas déduits
+  de la preuve cadencée (la rafale historique — 512 ACK natifs en 507 ms,
+  108 événements intermédiaires avant resynchronisation — n'est pas
+  requalifiée par le test cadencé).
+- L'authentification / TLS du serveur LSDP est hors de ce contrat : elle
+  appartient au serveur natif et à son déploiement, pas à Solar.
