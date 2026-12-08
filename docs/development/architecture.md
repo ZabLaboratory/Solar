@@ -1,5 +1,11 @@
 # Solar responsibilities and extension boundaries
 
+> **Status — last verified 2026-12-08.** `@zablab/solar` v3.0.1, last commit
+> 2026-11-21 (PR #90). Active, qualified locally
+> (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 Oct 2026), not yet integrated
+> into Prism. Solar is the host-side LSDP client; Vision is the only renderer
+> — one render path, not two engines. See the [README](../../README.md).
+
 Solar is one renderer with three entry boundaries: the ESM mount API, standalone browser
 host, and Node reception host. Program and Preview subscribe to different native resources;
 they have independent renderer instances and may share immutable source/cache/capture adapters.
@@ -61,3 +67,4 @@ The [5 October 2026 maintenance audit](../../evidence/local-20261005-solar-audit
 records the removals, retained public contracts, installation compatibility hashes and
 current documentation checks. Its scope is local Solar; the CEF evidence remains attached
 to its qualified renderer bytes.
+
