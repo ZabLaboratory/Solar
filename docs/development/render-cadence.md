@@ -1,5 +1,17 @@
 # Native mutation render cadence
 
+> **Status — last verified 2026-12-08.** `@zablab/solar` v3.0.1, last commit
+> 2026-11-21 (PR #90). Active, qualified locally
+> (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 Oct 2026), not yet integrated
+> into Prism. Solar is the host-side LSDP client; Vision is the only renderer
+> — one render path, not two engines. See the [README](../../README.md).
+
+> This document describes the local qualification proof of 5 October 2026
+> (512 paced transactions, 137 then 144 distinct states/s, 60 frames / 60
+> counter values). It is evidence of local behaviour, not a production claim:
+> it does not prove authenticated production access, physical camera behaviour,
+> Pulsar composition or deployment.
+
 Solar measures three separate boundaries: the native server's authoritative
 transaction ACK, sequential hash-verified LSML reception in the worker, and a
 covering presentation after an actual Vision submission and front-canvas copy.
@@ -105,3 +117,4 @@ has not been requalified by this paced test. The native binary has no internal
 apply-time traces, so ACK transport timing must not be labelled native-core
 mutation execution time. Installed-application orchestration remains a Prism
 integration responsibility; this work does not modify Prism.
+
