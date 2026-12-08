@@ -1,7 +1,7 @@
 # Maturité locale — intégration fonctionnelle et cadence du rendu
 
 > **Statut — dernière vérification : 2026-12-08.** `@zablab/solar` v3.0.1,
-> dernier commit lu `1bbb975d` (2026-12-08, docs), dernier commit
+> dernier commit lu en phase 1 : `1bbb975d` (2026-12-08, docs), dernier commit
 > fonctionnel 2026-11-21 (PR #90). Actif, qualifié localement, pas encore
 > intégré à Prism. Verdict ci-dessous :
 > `PASS_LOCAL_READY_FOR_PRISM_INTEGRATION` (5 octobre 2026) — prêt pour
