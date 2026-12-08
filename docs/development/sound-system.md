@@ -1,5 +1,11 @@
 # Authored sound system — experimental v1
 
+> **Status — last verified 2026-12-08.** `@zablab/solar` v3.0.1, last commit
+> 2026-11-21 (PR #90). Active, qualified locally
+> (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 Oct 2026), not yet integrated
+> into Prism. Solar is the host-side LSDP client; Vision is the only renderer
+> — one render path, not two engines. See the [README](../../README.md).
+
 Owner: Solar active-scene runtime. The renderer remains Vision Rust/GPU. Solar's
 browser host owns sound through Web Audio, sharing MotionPlayback's accepted
 play/pause/resume/seek/speed/reverse/stop/cancel commands. No second authored clock
@@ -64,3 +70,4 @@ sidechain detection, DAW editing. Sound decode
 currently occurs after visual scene activation, so cross-media scene admission is
 not an atomic transaction. This extension needs that boundary and Program routing
 qualification before a production release.
+
