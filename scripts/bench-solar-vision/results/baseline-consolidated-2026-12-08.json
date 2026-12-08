@@ -1,0 +1,446 @@
+{
+  "schema": "solar-vision-bench-baseline.v1",
+  "simulated": true,
+  "generated_at": "2026-12-08T11:08:10Z",
+  "host": {
+    "os": "linux",
+    "arch": "x64",
+    "cpus": 4,
+    "node": "v24.22.1",
+    "memory_gb": 7.8
+  },
+  "runs": [
+    {
+      "mode": "paced",
+      "scene_class": "camera-text",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 205.2,
+      "mutations_per_window": [
+        205,
+        205
+      ],
+      "distinct_states_per_window": [
+        205,
+        205
+      ],
+      "apply_p95_ms": 0.0028,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": null,
+      "C6_stretch": false,
+      "rss_mb": 67.4
+    },
+    {
+      "mode": "paced",
+      "scene_class": "dense-data",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 205.2,
+      "mutations_per_window": [
+        205,
+        205
+      ],
+      "distinct_states_per_window": [
+        205,
+        205
+      ],
+      "apply_p95_ms": 0.0103,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": null,
+      "C6_stretch": false,
+      "rss_mb": 66.9
+    },
+    {
+      "mode": "paced",
+      "scene_class": "heavy-blend",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 205.3,
+      "mutations_per_window": [
+        205,
+        205
+      ],
+      "distinct_states_per_window": [
+        205,
+        205
+      ],
+      "apply_p95_ms": 0.0087,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": null,
+      "C6_stretch": false,
+      "rss_mb": 73.1
+    },
+    {
+      "mode": "paced",
+      "scene_class": "heavy-material",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 205.2,
+      "mutations_per_window": [
+        205,
+        205
+      ],
+      "distinct_states_per_window": [
+        205,
+        205
+      ],
+      "apply_p95_ms": 0.0042,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": null,
+      "C6_stretch": false,
+      "rss_mb": 67.4
+    },
+    {
+      "mode": "paced",
+      "scene_class": "large-scene",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 205.3,
+      "mutations_per_window": [
+        205,
+        205
+      ],
+      "distinct_states_per_window": [
+        205,
+        205
+      ],
+      "apply_p95_ms": 0.001,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": null,
+      "C6_stretch": false,
+      "rss_mb": 73.4
+    },
+    {
+      "mode": "paced",
+      "scene_class": "lower-third",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 205.2,
+      "mutations_per_window": [
+        205,
+        205
+      ],
+      "distinct_states_per_window": [
+        205,
+        205
+      ],
+      "apply_p95_ms": 0.0166,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": null,
+      "C6_stretch": false,
+      "rss_mb": 66.1
+    },
+    {
+      "mode": "sustained",
+      "scene_class": "camera-text",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 330.1,
+      "mutations_per_window": [
+        330,
+        331,
+        330,
+        330,
+        329,
+        331,
+        330,
+        330,
+        330
+      ],
+      "distinct_states_per_window": [
+        330,
+        331,
+        329,
+        331,
+        329,
+        331,
+        330,
+        330,
+        330
+      ],
+      "apply_p95_ms": 0.002,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": true,
+      "rss_mb": 75
+    },
+    {
+      "mode": "sustained",
+      "scene_class": "dense-data",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 330.1,
+      "mutations_per_window": [
+        331,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330
+      ],
+      "distinct_states_per_window": [
+        331,
+        330,
+        330,
+        330,
+        330,
+        330,
+        325,
+        325,
+        329
+      ],
+      "apply_p95_ms": 0.005,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": true,
+      "rss_mb": 72.2
+    },
+    {
+      "mode": "sustained",
+      "scene_class": "heavy-blend",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 330.1,
+      "mutations_per_window": [
+        331,
+        330,
+        330,
+        330,
+        329,
+        331,
+        330,
+        330,
+        330
+      ],
+      "distinct_states_per_window": [
+        331,
+        330,
+        330,
+        330,
+        329,
+        331,
+        330,
+        330,
+        329
+      ],
+      "apply_p95_ms": 0.0069,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": true,
+      "rss_mb": 75.6
+    },
+    {
+      "mode": "sustained",
+      "scene_class": "heavy-material",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 330.1,
+      "mutations_per_window": [
+        330,
+        331,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330,
+        329
+      ],
+      "distinct_states_per_window": [
+        330,
+        331,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330,
+        328
+      ],
+      "apply_p95_ms": 0.002,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": true,
+      "rss_mb": 75.3
+    },
+    {
+      "mode": "sustained",
+      "scene_class": "large-scene",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 330.1,
+      "mutations_per_window": [
+        331,
+        330,
+        329,
+        330,
+        331,
+        330,
+        330,
+        330,
+        330
+      ],
+      "distinct_states_per_window": [
+        331,
+        328,
+        329,
+        330,
+        331,
+        330,
+        330,
+        330,
+        330
+      ],
+      "apply_p95_ms": 0.0009,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": true,
+      "rss_mb": 76
+    },
+    {
+      "mode": "sustained",
+      "scene_class": "lower-third",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 330.1,
+      "mutations_per_window": [
+        331,
+        329,
+        331,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330
+      ],
+      "distinct_states_per_window": [
+        331,
+        329,
+        331,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330
+      ],
+      "apply_p95_ms": 0.0054,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": true,
+      "rss_mb": 71.3
+    },
+    {
+      "mode": "burst",
+      "scene_class": "camera-text",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 1138605.2,
+      "mutations_per_window": [
+        512
+      ],
+      "distinct_states_per_window": [
+        1
+      ],
+      "apply_p95_ms": 0.0004,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": false,
+      "rss_mb": 65.9
+    },
+    {
+      "mode": "burst",
+      "scene_class": "dense-data",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 339538.8,
+      "mutations_per_window": [
+        512
+      ],
+      "distinct_states_per_window": [
+        1
+      ],
+      "apply_p95_ms": 0.003,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": false,
+      "rss_mb": 65
+    },
+    {
+      "mode": "burst",
+      "scene_class": "heavy-blend",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 134743.9,
+      "mutations_per_window": [
+        512
+      ],
+      "distinct_states_per_window": [
+        1
+      ],
+      "apply_p95_ms": 0.0064,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": false,
+      "rss_mb": 71.5
+    },
+    {
+      "mode": "burst",
+      "scene_class": "heavy-material",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 466726.6,
+      "mutations_per_window": [
+        512
+      ],
+      "distinct_states_per_window": [
+        1
+      ],
+      "apply_p95_ms": 0.0017,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": false,
+      "rss_mb": 65.9
+    },
+    {
+      "mode": "burst",
+      "scene_class": "large-scene",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 898398.5,
+      "mutations_per_window": [
+        512
+      ],
+      "distinct_states_per_window": [
+        1
+      ],
+      "apply_p95_ms": 0.0005,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": false,
+      "rss_mb": 71.7
+    },
+    {
+      "mode": "burst",
+      "scene_class": "lower-third",
+      "verdict": "PASS",
+      "mutations_per_s_overall": 250877.6,
+      "mutations_per_window": [
+        512
+      ],
+      "distinct_states_per_window": [
+        1
+      ],
+      "apply_p95_ms": 0.0036,
+      "dropped": 0,
+      "resyncs": 0,
+      "C1": true,
+      "C6_stretch": false,
+      "rss_mb": 63.9
+    }
+  ]
+}
