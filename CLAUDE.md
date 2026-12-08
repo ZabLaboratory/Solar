@@ -3,7 +3,7 @@
 ## Statut
 
 Dernière vérification **2026-12-08**. Package `@zablab/solar` **v3.0.1**.
-Dernier commit lu `1bbb975d` (2026-12-08, docs), dernier commit fonctionnel
+Dernier commit lu en phase 1 : `1bbb975d` (2026-12-08, docs), dernier commit fonctionnel
 2026-11-21 (PR #90). Statut : **actif, qualifié localement, pas encore
 intégré à Prism.** Verdict de qualification locale (5 octobre 2026) :
 `PASS_LOCAL_READY_FOR_PRISM_INTEGRATION` — prêt pour l'intégration Prism,
