@@ -140,8 +140,8 @@ la branche — 404, branche créée via l'API `git/refs`) :
 | `scripts/bench-solar-vision/linux-port/frames/run120small-0060.png` | `2bd025c87dc92e55fd498cd794fee51ed4d16fb8` |
 | `scripts/bench-solar-vision/linux-port/frames/run120small-0120.png` | `7c01aaa7bda5f0b9d16debb9b786137abdae3e43` |
 | `scripts/bench-solar-vision/linux-port/frames/runbench60-0060.png` | `ec746302bd6697dcee0cbf4e82deeaacb1ab7c2e` |
-| `scripts/bench-solar-vision/linux-port/LINUX-PORT-REPORT.md` (ce fichier) | voir commit de push ci-dessous |
-| `docs/bench/LINUX-PORT-REPORT.md` (même contenu) | voir commit de push ci-dessous |
+| `scripts/bench-solar-vision/linux-port/LINUX-PORT-REPORT.md` (ce fichier) | `e3852f77ede009b1c13c4e08f4da0c257aac5535` |
+| `docs/bench/LINUX-PORT-REPORT.md` (même contenu) | `447cb6755c52d38ceb6dabf8c49f40029fef54fb` |
 
 ## Mesures
 
