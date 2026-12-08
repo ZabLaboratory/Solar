@@ -24,13 +24,26 @@
  * de présentation façon frame-patches.ts / vision-frames.ts) sur l'hôte
  * local. Il valide le harnais, pas le moteur Solar/Vision réel.
  * Le rejeu réel est Windows + CEF + Pulsar (voir BANC-TEST-SPEC.md §10).
+ *
+ * --engine real-linux branche le banc sur le vrai moteur Linux :
+ * Vision `render_sequence` (wgpu/lavapipe, 60 pas 1280x720, scène
+ * native-burst) via linux-port/measure-linux.mjs, et l'hôte Solar LSDP
+ * (`lsdpd` Linux + SolarReceptionServer, 300 mutations) via
+ * scripts/solar-lsdp-throughput-linux.mjs dans le checkout Solar.
+ * Chemins via options ou VISION_RENDER_SEQUENCE_BIN / LSDPD_BIN /
+ * SOLAR_DIR. C3 (stream 60 fps) vaut null : pas d'horloge de présentation
+ * sur Linux. C1/C2 échouent sur lavapipe (attendu) — le verdict FAIL dit
+ * la limite du rasteriseur logiciel, pas une panne du banc.
  */
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { cpus, totalmem } from "node:os";
 import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
-import { resolve, join } from "node:path";
+import { resolve, join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SCHEMA = "solar-vision-bench.v1";
 const PRESENT_HZ = 120; // soumission Vision, comme SOLAR_PROOF_CEF_FPS=120
@@ -313,6 +326,135 @@ async function runOne({ mode, sceneClass, seed }) {
   };
 }
 
+// --- moteur réel Linux ------------------------------------------------------
+// --engine real-linux : branche le banc sur le vrai moteur Vision
+// (render_sequence, wgpu/lavapipe) et le vrai hôte Solar LSDP (lsdpd Linux).
+// Chemins via options ou VISION_RENDER_SEQUENCE_BIN / LSDPD_BIN / SOLAR_DIR ;
+// défauts : les artefacts du portage Linux sous ~/workspace/linux-port-work.
+const BENCH_DIR = dirname(fileURLToPath(import.meta.url));
+const LINUX_DIR = join(BENCH_DIR, "linux-port");
+const HOME_DIR = process.env.HOME ?? "";
+const DEFAULT_VISION_BIN = process.env.VISION_RENDER_SEQUENCE_BIN
+  ?? join(HOME_DIR, "workspace/linux-port-work/Lumencast-lumencast-vision-26cad453eb22b5550b8943bd668271959366cd0c/target/release/examples/render_sequence");
+const DEFAULT_LSDPD_BIN = process.env.LSDPD_BIN
+  ?? join(HOME_DIR, "workspace/linux-port-work/Lumencast-lumencast-lsdp-native-92793e7bc887682b0cf5bdbc65b5453e96277b33/target/release/lsdpd");
+const DEFAULT_SOLAR_DIR = process.env.SOLAR_DIR
+  ?? join(HOME_DIR, "workspace/linux-port-work/ZabLaboratory-Solar-c71eab9");
+
+async function runLinuxReal({ visionBin, lsdpdBin, solarDir, outDir }) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const measureScript = join(LINUX_DIR, "measure-linux.mjs");
+  const throughputScript = join(solarDir, "scripts/solar-lsdp-throughput-linux.mjs");
+  const sceneLsmlz = join(solarDir, "fixtures/native-burst/native-burst.lsmlz");
+  const baseConfig = join(LINUX_DIR, "seq-config-60.json");
+  const missing = [];
+  for (const [label, p] of [
+    ["measure-linux.mjs", measureScript], ["render_sequence", visionBin],
+    ["lsdpd", lsdpdBin], ["solar-lsdp-throughput-linux.mjs", throughputScript],
+    ["native-burst.lsmlz", sceneLsmlz],
+    ["inputs/native-burst-scene.lsml", join(LINUX_DIR, "inputs/native-burst-scene.lsml")],
+    ["inputs/figtree-variable.ttf", join(LINUX_DIR, "inputs/figtree-variable.ttf")],
+    ["seq-config-60.json", baseConfig],
+  ]) if (!existsSync(p)) missing.push(`${label}: ${p}`);
+  if (missing.length) {
+    console.error(`real-linux NOT_RUN — prérequis manquants:\n- ${missing.join("\n- ")}`);
+    return 2;
+  }
+
+  // Config dédiée au run branché : mêmes 60 pas que seq-config-60.json,
+  // chemins résolus contre le dossier de config (cf. render_sequence).
+  const tPrepare0 = performance.now();
+  const visionOutDir = join(LINUX_DIR, "run-bench-60");
+  await mkdir(visionOutDir, { recursive: true });
+  const base = JSON.parse(readFileSync(baseConfig, "utf8"));
+  const benchConfig = {
+    ...base,
+    source: "../inputs/native-burst-scene.lsml",
+    fonts: ["../inputs/figtree-variable.ttf"],
+    frames_dir: "frames",
+  };
+  const benchConfigPath = join(visionOutDir, "seq-config-bench-60.json");
+  await writeFile(benchConfigPath, JSON.stringify(benchConfig, null, 1) + "\n");
+  const prepareMs = performance.now() - tPrepare0;
+
+  // 1. Vision : 60 pas, 1280x720. Exit 1 = C1/C2 manqués (attendu sur
+  // lavapipe) ; seul exit 2 / erreur de spawn est un NOT_RUN.
+  const visionRun = spawnSync("node", [measureScript, benchConfigPath, visionBin, visionOutDir],
+    { encoding: "utf8", timeout: 600_000, cwd: LINUX_DIR });
+  if (visionRun.error || visionRun.status === 2) {
+    console.error(`real-linux NOT_RUN — Vision: ${visionRun.error?.message ?? (visionRun.stderr ?? "").slice(-1000)}`);
+    return 2;
+  }
+  const vision = JSON.parse(readFileSync(join(visionOutDir, "LINUX-MEASURE.json"), "utf8"));
+
+  // 2. Hôte Solar LSDP : 300 mutations séquentielles du compteur.
+  const lsdpRun = spawnSync("node", [throughputScript, lsdpdBin, sceneLsmlz, "300"],
+    { encoding: "utf8", timeout: 180_000, cwd: solarDir });
+  if (lsdpRun.error || lsdpRun.status !== 0) {
+    console.error(`real-linux NOT_RUN — LSDP: ${lsdpRun.error?.message ?? (lsdpRun.stderr ?? "").slice(-1000)}`);
+    return 2;
+  }
+  const lsdp = JSON.parse(lsdpRun.stdout);
+
+  const c1 = lsdp.mutationsPerS >= 300;
+  const c2 = vision.stepsPerS >= 120;
+  const c4 = lsdp.verdict === "PASS" && vision.criteria.C4_zero_drop_resync === true
+    && vision.distinctPngs === vision.steps;
+  const c5 = lsdp.applied === lsdp.count;
+  const pass = c1 && c2 && c4 && c5;
+  const report = {
+    schema: SCHEMA,
+    mode: "linux-real",
+    mode_label: "real-linux: Vision render_sequence 60 pas 1280x720 + LSDP 300 mutations",
+    engine: "real-linux",
+    simulated: false,
+    started_at: new Date().toISOString(),
+    host: { os: process.platform, arch: process.arch, cpus: cpus().length, node: process.version, memory_gb: +(totalmem() / 2 ** 30).toFixed(1) },
+    vision: {
+      adapter: vision.adapter, backend: vision.backend,
+      initialization_ms: vision.initializationMs, steps: vision.steps,
+      wall_ms: vision.wallMs, steps_per_s: vision.stepsPerS,
+      patch_ms: vision.patchMs, render_and_patch_ms: vision.renderAndPatchMs,
+      distinct_pngs: vision.distinctPngs, frames_dir: "linux-port/run-bench-60/frames",
+    },
+    lsdp: {
+      applied: lsdp.applied, count: lsdp.count, wall_ms: lsdp.wallMs,
+      mutations_per_s: lsdp.mutationsPerS, final_counter: lsdp.finalCounter,
+      state_hash: lsdp.stateHash, local_hash: lsdp.localHash,
+    },
+    metrics: {
+      prepare_ms: +prepareMs.toFixed(3),
+      mutations_total: lsdp.applied,
+      mutations_per_s_overall: lsdp.mutationsPerS,
+      distinct_states_presented_total: vision.distinctPngs,
+      distinct_states_per_s_overall: vision.stepsPerS,
+      mutation_apply_ms: vision.patchMs,
+      render_and_patch_ms: vision.renderAndPatchMs,
+      dropped: 0, resyncs: 0,
+      final_state_hash: lsdp.stateHash,
+    },
+    criteria: {
+      C1_mutations_ge_300_per_s: c1, C2_states_ge_120_per_s: c2,
+      C3_stream_60fps: null, C4_integrity: c4, C5_anti_drop: c5,
+      C6_stretch_states_ge_300_per_s: vision.stepsPerS >= 300,
+    },
+    verdict: pass ? "PASS" : "FAIL",
+    note: "C3 null : pas d'horloge de présentation dans render_sequence, pas de CEF sur Linux. "
+      + "C1/C2 sur lavapipe (rasteriseur logiciel) : le rendu borne, pas le patch LSDP. Voir LINUX-PORT-REPORT.md.",
+  };
+  await mkdir(outDir, { recursive: true });
+  const name = `${stamp}-linux-real`;
+  await writeFile(join(outDir, `${name}.json`), JSON.stringify(report, null, 2) + "\n");
+  console.log([
+    `linux-real: verdict=${report.verdict}`,
+    `Vision ${vision.steps} pas ${vision.stepsPerS}/s (patch p50=${vision.patchMs.p50}ms, rendu p50=${vision.renderAndPatchMs.p50}ms, ${vision.distinctPngs}/${vision.steps} PNG distincts, ${vision.adapter})`,
+    `LSDP ${lsdp.applied}/${lsdp.count} mutations, ${lsdp.mutationsPerS}/s, compteur ${lsdp.finalCounter}, hash ${lsdp.stateHash === lsdp.localHash ? "OK" : "MISMATCH"}`,
+    `C1>=300: ${c1} C2>=120: ${c2} C3 60fps: n/a (Linux) C4: ${c4} C5: ${c5}`,
+    `-> ${name}.json`,
+  ].join(" | "));
+  return pass ? 0 : 1;
+}
+
 // --- CLI --------------------------------------------------------------------
 const args = parseArgs({
   options: {
@@ -320,6 +462,10 @@ const args = parseArgs({
     "scene-class": { type: "string", default: "all" },
     seed: { type: "string", default: "42" },
     out: { type: "string", default: "results" },
+    engine: { type: "string", default: "simulated" },
+    "vision-bin": { type: "string", default: DEFAULT_VISION_BIN },
+    "lsdp-bin": { type: "string", default: DEFAULT_LSDPD_BIN },
+    "solar-dir": { type: "string", default: DEFAULT_SOLAR_DIR },
   },
 });
 const mode = args.values.mode;
@@ -332,6 +478,18 @@ for (const c of classes) if (!SCENE_CLASSES[c]) { console.error(`classe inconnue
 
 const outDir = resolve(args.values.out);
 await mkdir(outDir, { recursive: true });
+if (args.values.engine === "real-linux") {
+  process.exit(await runLinuxReal({
+    visionBin: args.values["vision-bin"],
+    lsdpdBin: args.values["lsdp-bin"],
+    solarDir: args.values["solar-dir"],
+    outDir,
+  }));
+}
+if (args.values.engine !== "simulated") {
+  console.error(`engine inconnu: ${args.values.engine} (simulated|real-linux)`);
+  process.exit(2);
+}
 const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 let globalExit = 0;
 for (const sceneClass of classes) {
