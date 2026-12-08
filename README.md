@@ -1,92 +1,101 @@
 # Solar
 
-**Versioned scene render runtime for Prism preview, on-air control and Pulsar CEF browser sources.**
+**Client LSDP côté hôte pour les scènes versionnées — Prism preview, contrôle on-air et sources navigateur CEF de Pulsar. Vision est le seul moteur de rendu ; Solar l'héberge.**
 
-## Status
+## Statut
 
-Last verified **2026-12-08**. Package `@zablab/solar` **v3.0.1**. Last commit
-2026-11-21 (PR #90, "Integrate verified native scene presentation and Vision
-provenance"). Status: **active, qualified locally, not yet integrated into
-Prism.**
+- **Dernière vérification : 2026-12-08.**
+- Package `@zablab/solar` **v3.0.1**, privé (`"private": true`), Node `>= 22`.
+- Dernier commit lu : `1bbb975d` (2026-12-08, corrections de documentation [Anaïs], phase 1).
+  Dernier commit fonctionnel : 2026-11-21, PR #90, « Integrate verified native scene presentation and Vision provenance ».
+- Statut : **actif, qualifié localement, pas encore intégré à Prism.**
+- Verdict de qualification locale (5 octobre 2026) : `PASS_LOCAL_READY_FOR_PRISM_INTEGRATION` — prêt pour l'intégration Prism, **pas une preuve de production**. Voir [docs/development/maturity.md](docs/development/maturity.md).
+- Issues ouvertes : **1** — [#5](https://github.com/ZabLaboratory/Solar/issues/5), `chore(ci)`, priorité basse, ouverte depuis 2026-06-04.
+- 0 star / 0 fork. Mainteneur visible : un seul auteur (ClodoCapeo).
 
-Local qualification verdict (5 October 2026):
-`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION` — ready for Prism integration, not a
-production claim. See [local maturity and evidence](docs/development/maturity.md).
+## Ce que c'est
 
-## Documentation
+Solar est le client LSDP côté hôte de la plateforme Zab. Le serveur LSDP natif
+fournit l'identité de scène faisant autorité (`scene_version` = hash de la
+révision publiée) et l'état feuille en direct ; Solar récupère la révision
+LSMLZ **exacte** correspondante auprès de ZabCanvas, avec son manifeste Blue
+épinglé, et la monte dans Vision. Un changement de scène est une transition
+d'état LSDP, pas un re-rendu compilé.
 
-All documentation lives under [`docs/`](docs/README.md): architecture
-([overview](docs/architecture/overview.md)), decisions
-([ADR-002](docs/adr/ADR-002-solar-vision-single-render-path.md),
-[ADR-003](docs/adr/ADR-003-lsdp-tcp-only.md)), contracts, runbooks
-([Prism integration](docs/runbooks/prism-integration.md),
-[render incident](docs/runbooks/incident-render.md)), the
-[Solar / Vision security proposal](docs/proposals/solar-vision-security.md)
-and [work items](docs/work-items.md).
+Une fois la mutation reçue sur LSDP, Solar la vérifie et l'applique, puis
+Vision la rend. Ce contrat de mutation est indépendant de son producteur :
+aucune requête Orion, aucun accusé producteur, aucune projection `x-orion`
+n'est requise. Les événements de réception et de présentation de Solar
+identifient la transaction et l'état natifs ; ils ne portent pas de
+projections producteur. La coordination de la sélection de scène est un
+contrat séparé.
 
-## What Solar is
+## Ce que ce n'est pas
 
-Solar is the host-side LSDP scene client for Zab broadcast hosts. The native
-LSDP resource supplies the authoritative scene id, `scene_version` and live
-leaf state; Solar fetches that exact published LSMLZ revision from ZabCanvas
-and mounts it in Vision. Scene changes use the next authoritative LSDP
-snapshot.
+- **Pas un second moteur de rendu.** Vision est le seul moteur ; Solar
+  l'héberge. Il n'y a qu'un seul chemin de rendu.
+- Solar ne compile pas Blue, ne demande ni ne rend de bundle de scène
+  compilé, et ne retient pas d'arbre React. L'ancien renderer React, le
+  chemin bundle compilé, l'atlas/overlay et le sideband de prévisualisation
+  éditable sont supprimés.
+- Solar n'exécute pas Blue. L'exécution Blue reste sur son chemin serveur
+  validé (Orion) ; les déclarations et la validation Blue arrivent avec le
+  manifeste source de ZabCanvas, et les mutations LSML arrivent via LSDP.
+- Solar n'est pas standalone : il dépend du serveur LSDP natif (Rust) et de
+  ZabCanvas pour l'acquisition exacte de la source.
+- Solar n'est pas en production : l'intégration Prism reste à faire.
 
-Once a mutation arrives over LSDP, Solar verifies and applies it, then Vision
-renders it. This mutation contract is independent of its producer: no Orion
-query, producer acknowledgement or `x-orion` projection is required. Solar's
-reception and presentation events identify the native transaction and state;
-they do not carry producer projections. Scene-selection coordination is a
-separate contract.
-
-## What Solar is not
-
-- **Not a second render engine.** Vision is the only renderer; Solar hosts it.
-  There is a single render path — Solar and Vision are not two engines doing
-  the same job.
-- Solar does not compile Blue, does not request or render compiled scene
-  bundles, and does not retain a React tree.
-- Solar does not execute Blue programs. Blue execution stays on its validated
-  server path (Orion); Blue declaration and validation pins arrive with the
-  ZabCanvas source manifest, and its LSML mutations arrive through LSDP.
-- Solar is not standalone: it depends on the native LSDP server (Rust) and on
-  ZabCanvas for exact source acquisition.
-- Solar is not yet in production: Prism integration remains to be done.
-
-## Where Solar sits
+## Place dans l'écosystème
 
 ```
 Figma (lumencast-figma) → LSML / LSMLZ
-  → ZabCanvas (authoring, revisions, signed capsules, LSMLZ bundles)
-  → Orion (executes Blue, publishes LSML mutations over native LSDP)
-  → Solar (host-side LSDP client, fetches the exact LSMLZ revision by scene_version)
-  → Vision (parses LSML/LSMLZ, retained scene, GPU rendering)
-  → complete front canvas for CEF / Prism preview / Pulsar on-air
+  → ZabCanvas (authoring, révisions, capsules signées, bundles LSMLZ)
+  → Orion (exécute Blue, publie les mutations LSML sur LSDP natif)
+  → Solar (client LSDP côté hôte, récupère la révision LSMLZ exacte par scene_version)
+  → Vision (parse LSML/LSMLZ, scène retained, rendu GPU)
+  → canvas frontal complet pour CEF / Prism preview / Pulsar on-air
 ```
 
-## How Solar and Vision work together
+| Composant | Rôle | Ce qu'il ne fait pas |
+|---|---|---|
+| ZabCanvas | Source : authoring, révisions, capsules signées, LSMLZ | Ne rend pas, n'exécute pas Blue |
+| Orion | Exécute Blue, publie les mutations LSML sur LSDP | Ne rend pas |
+| **Solar** | Client LSDP hôte, acquisition source épinglée, capture locale, peer streams receive-only, textures caméra | Ne rend pas, ne compile pas Blue, n'exécute pas Blue |
+| Vision | Seul moteur : parse LSML/LSMLZ, scène retained, layout, GPU | Ne fetch pas, ne parle pas LSDP, n'exécute pas Blue |
+| Prism | Station de contrôle, cible d'intégration de Solar | — |
+| Pulsar | Diffusion headless OBS, consommateur CEF du canvas frontal | Rejette encore surfaces / masques / blends non supportés |
 
-Vision owns LSML/LSMLZ parsing, retained scene state, assets and GPU
-rendering. Solar owns the LSDP connection, pinned source acquisition, local
-capture and receive-only peer streams, and camera texture updates. A scene
-change is an LSDP state transition, not a compiled re-render.
+## Version
 
-Vision's presenter module and WASM engine are served from `public/vision/` and
-copied into `dist/host/vision/` only by the host build. The library build
-disables Vite's public-directory copy. `npm run check:layout` rejects duplicate
-Vision assets, missing or changed copies, and every collision when the host is
-promoted to the installed runtime root. It runs at build completion, in
-`check:bundle`, before npm packing and immediately before release archive
-creation. The four engine/host files are SHA-256 pinned in
-public/vision/vision-assets.json. The generated JS and WASM are pinned from the
-signed Vision source revision in `vision-assets.json`. Vision now measures
-intrinsic image dimensions from admitted assets during layout, including linked
-image sources and live-media descriptors. Its separate Vision3D API is not
-exposed by this 2D host. Regenerate the checked-in assets from the configured
-`lumencast-vision` source after changing its Rust or presenter code, then run
-`npm run check:bundle`.
+| Élément | Version vérifiée 2026-12-08 |
+|---|---|
+| `@zablab/solar` | **3.0.1** (`package.json`) |
+| Node | `>= 22.0.0` |
+| `@lumencast/protocol`, `@lumencast/canonical`, `@lumencast/runtime` | 0.18.2 |
+| Vision (assets JS/WASM épinglés) | révision source signée, SHA-256 dans `public/vision/vision-assets.json` |
+| Wire LSDP | **LSDP-TCP/2.0-draft2** (serveur natif Rust), pas LSDP/1 WebSocket JSON |
 
-## Public API
+Attention : Solar parle LSDP-TCP/2.0-draft2, alors que la spec publiée
+Lumencast est LSDP/1 (WebSocket JSON). Ce sont deux wires incompatibles qui
+partagent le nom LSDP. Aucun adaptateur LSDP/1 ↔ LSDP-TCP/2.0 n'est livré.
+Voir [docs/adr/ADR-003-lsdp-tcp-only.md](docs/adr/ADR-003-lsdp-tcp-only.md)
+et le work item P0 correspondant dans [WORK-ITEMS.md](WORK-ITEMS.md).
+
+## Stack
+
+TypeScript strict, Vite 6, Vitest 4, ESLint 9, Prettier. Cinq tsconfigs
+(lib / host / serveur / tests / node). Dépendances directes : `@lumencast/*`
+0.18.2, `@noble/hashes` 1.8.0, `fast-json-patch` 3.1.1, `fflate` 0.8.3.
+`@lumencast/runtime` n'est conservé que pour son entrée viewer WebRTC
+receive-only ; son renderer de scène compilé est exclu des deux builds Solar.
+
+Trois frontières d'entrée : API ESM `mount()`, hôte navigateur standalone
+(`host.html`), hôte de réception Node (`@zablab/solar/server`, Node 22+ /
+Electron-main). Le navigateur ne crée jamais de processus ; l'hôte
+applicatif possède l'instance unique du serveur natif et fournit TCP vers
+Orion et WebSocket vers Solar.
+
+## API publique
 
 ```ts
 import { createCanvasSceneSourceProvider, mount } from "@zablab/solar";
@@ -106,53 +115,76 @@ handle.setToken(rotatedShowToken);
 handle.disconnect();
 ```
 
-The source provider requests by scene id, pins every fetch to the LSDP
-`scene_version`, verifies response identity and hashes, and carries the
-revision's Blue manifest beside the LSMLZ bytes. `createCachedSceneSourceProvider`
-and `FileSceneSourceStore` now preserve verified immutable sources/assets/Blue
-closure through that same boundary when supplied by the application host.
-The standalone Solar host acquires the selected scene directly and performs no
-catalog synchronization or inactive-scene preloading. Launcher synchronization
-and account-scoped local source storage remain an integration task.
-See [source cache](docs/development/source-cache.md).
+Le provider source demande par identifiant de scène, épingle chaque fetch
+au `scene_version` LSDP, vérifie l'identité et les hashes de la réponse, et
+transporte le manifeste Blue de la révision à côté des octets LSMLZ.
+`createCachedSceneSourceProvider` et `FileSceneSourceStore` préservent les
+sources / assets / fermetures Blue immuables vérifiés à travers la même
+frontière quand l'hôte applicatif les fournit. L'hôte standalone Solar
+acquiert la scène sélectionnée directement et ne fait ni synchronisation de
+catalogue ni préchargement de scènes inactives. La synchronisation au
+lancement et le stockage local source par compte restent une tâche
+d'intégration. Voir [docs/development/source-cache.md](docs/development/source-cache.md).
 
-Native Lumencast LSDP supplies the complete live LSML document. The mount
-requires `nativeLSDP: { url, resource, selector? }`; the standalone host accepts
-`/host.html?lsdp=<encoded-ws-url>&resource=scene`. `selector` pins one entry in
-`solar/generations` or `solar/sessions`; unrelated entries never retarget the
-renderer. Solar uses the byte-pinned Lumencast browser client and
-`LSDP-TCP/2.0-draft2`; it reads a fragmented resource snapshot, subscribes at its
-Merkle hash, and applies atomic `lsdp.apply/1` notifications. See
-[native local development](docs/development/native-lsdp.md) for the Rust server
-launcher and mutation endpoint.
+L'hôte servi ne tient son identité de scène que de LSDP. Un hôte d'embedding
+de confiance pose `globalThis.__SOLAR_CONFIG__ = { nativeLSDP, canvasApiUrl,
+canvasToken }` avant de charger Solar. L'API Canvas par défaut est
+`/canvas/api/v1` de ZabGate ; sans token Canvas configuré, Solar réutilise
+le token du show. Program et Preview utilisent des ressources distinctes,
+stables par rôle. Un hôte de lane physique de confiance peut aussi poser
+`nativeComposition` / `nativeCompositionLSDP` (`solar/composition`, graphe
+`A` | `B`) : c'est un contrat de planification / publication, pas une
+affirmation de rendu natif Solar-band terminé — le consommateur Pulsar
+actuel rejette encore les contenus surface, masque et blend non supportés.
 
-A trusted physical lane host may also set `nativeComposition: { width, height }`
-and `nativeCompositionLSDP: { url, resource: "solar/composition", graph: "A" | "B",
-producer_id }`. The separate LSDP resource carries an active-scene composition
-plan derived by Solar from the same LSML snapshot; Main owns the producer claim
-for that physical host. This opt-in metadata path does not alter LSML snapshots
-nor mutation receipts. It is a planning/publication contract, not a claim of
-completed native Solar-band rendering: the current Pulsar consumer still
-rejects unsupported surface, mask and blend content.
+## Contrats
 
-The `@zablab/solar/server` entry runs in a Node 22+/Electron-main host. It owns
-the packaged Rust receiver, injects declared Solar/Orion resources and waits for
-real protocol readiness. The browser entry never creates a process. Full LSML
-is delivered to the existing native `state` route, where Rust computes the diff;
-explicit operations use atomic application transactions. The application host owns one shared instance and supplies TCP to Orion and
-WebSocket to Solar; wiring the installed Prism lifecycle remains its integration task.
+- **Contrat hôte Solar ↔ Vision** : [docs/contracts/solar-vision-host-contract-v1.md](docs/contracts/solar-vision-host-contract-v1.md) —
+  acquisition épinglée par `scene_version`, assets Vision SHA-256,
+  reçus de présentation, pas de bundle compilé.
+- **Contrat LSDP natif** : [docs/contracts/lsdp-native-contract.md](docs/contracts/lsdp-native-contract.md) —
+  LSDP-TCP/2.0-draft2, snapshot fragmenté, abonnement au hash Merkle,
+  application atomique `lsdp.apply/1`, reçus natifs.
+- **Source et capsule Blue indissociables** : la source LSML conserve son
+  adresse `scene_version` ; programme Blue, `artifact_set_digest` et
+  révision signée ont leurs propres identités ; `x-orion-artifact-set`
+  transporte l'ensemble admis dans le document natif.
+- **Cache immuable** : seules les sources / assets / déclarations /
+  programmes immuables et la sélection désirée sont conservés. Les
+  opérations LSDP live, résultats Blue et observations restent en RAM ;
+  après perte du parent, les derniers résultats dynamiques sont abandonnés.
+- **Reprise** : un snapshot périmé pendant la préparation du rendu est
+  relu (quatre tentatives bornées, vérifications de hash intactes) ; une
+  transaction d'issue incertaine n'est pas réémise sous une nouvelle identité.
+- **Caméras** : les feuilles caméra appartiennent à Solar et restent hors
+  des bindings Vision. Une libération explicite de slot reste vide pendant
+  les changements de roster.
 
-## Host configuration
+## Risques connus
 
-The served host gets its scene identity only from LSDP. A trusted embedding host
-sets `globalThis.__SOLAR_CONFIG__ = { nativeLSDP, canvasApiUrl, canvasToken }` before
-loading Solar. The default Canvas API is ZabGate's `/canvas/api/v1`; if no
-Canvas-specific token is configured, Solar reuses the show token. Every mode
-uses the same Vision scene path. Test sessions subscribe to `solar/sessions`
-with the actual Orion API session ID as selector; closing that entry clears
-the renderer. Program and Preview use separate role-stable resources.
+- Qualification **locale uniquement** (5 octobre 2026) : 512 transactions
+  distinctes cadencées sur 2500 ms, 137 puis 144 états distincts / s, 60
+  images / 60 valeurs de compteur vérifiées image par image, ~191–192 tests
+  unitaires. Cela ne prouve ni l'accès authentifié en production, ni le
+  comportement caméra physique, ni la composition Pulsar, ni le déploiement.
+- **Pulsar rejette encore les contenus surface, masque et blend non
+  supportés — la parité Vision → Pulsar n'est pas établie.**
+- Le checkpoint Vision dit explicitement : pas de preuve de parité pixel
+  universelle avec Solar, pas de borne dure 10 ms pour toutes les scènes,
+  scanout physique non mesuré.
+- **La route source du Canvas déployé répondait 404** dans la preuve de
+  qualification ; le flux mTLS / delegation broker n'a pas été exercé.
+- Synchronisation au lancement et stockage local source par compte :
+  tâches d'intégration restantes (Prism).
+- Caméra qualifiée en WebRTC local ; WAN / TURN et release Linux hors des
+  preuves Windows. La stabilité longue durée Pulsar est acceptée par
+  l'utilisateur, pas prouvée ici.
+- Les bundles Solar vendus dans Prism (v0.2.9–12) sont périmés — voir
+  Prism #784. Solar ne doit être consommé que par manifeste / paquet
+  vérifié, jamais par bundle vendu périmé.
+- Bus factor 1 : un seul auteur visible sur tout l'écosystème.
 
-## Development and checks
+## Développement et vérifications
 
 ```bash
 npm ci
@@ -165,68 +197,51 @@ npm run build
 npm run check:bundle
 ```
 
-`npm run build` emits the public ESM API and a self-contained host page for
-Orion static serving and Pulsar CEF. The peer-viewer compatibility dependency
-is bundled from its WebRTC-only entry; its compiled-bundle renderer is not used.
+`npm run build` émet l'API ESM publique et une page hôte autonome pour le
+serving statique Orion et Pulsar CEF. `npm run check:layout` rejette les
+assets Vision dupliqués, manquants ou modifiés, et toute collision quand
+l'hôte est promu racine runtime installée. Les quatre fichiers moteur / hôte
+sont épinglés SHA-256 dans `public/vision/vision-assets.json`. Après un
+changement du code Rust Vision ou du presenter, régénérer les assets
+checkés-in depuis la source `lumencast-vision` configurée, puis lancer
+`npm run check:bundle`.
 
-Unit checks cover native snapshots/mutations, exact scene revision acquisition,
-Vision activation, Blue manifest identity and camera/peer texture updates.
-They do not prove authenticated production access, physical camera behavior,
-Pulsar composition or deployment. Cache storage and exact offline reads are
-available through exported adapters with bounded storage; startup synchronization
-is not wired into the standalone host.
-Prism integration remains outside this scope.
+Ces vérifications prouvent le code local et la construction des artefacts.
+Elles ne prouvent pas l'accès authentifié au ZabCanvas de production, la
+permission caméra physique, la composition CEF Pulsar ou le déploiement.
 
-- [Qualification native, CEF et paquet installé](docs/runbooks/qualification.md)
+## Docs
+
 - [Maturité locale et preuves](docs/development/maturity.md)
-- [Architecture and current code index](docs/development/architecture.md)
-- [Code, symbols and consumers](docs/development/code-map.md)
-- [Maintenance and qualification tools](scripts/README.md)
+- [Architecture et index du code courant](docs/development/architecture.md)
+- [Code, symboles et consommateurs](docs/development/code-map.md)
+- [Qualification native, CEF et paquet installé](docs/runbooks/qualification.md)
+- [Intégration Prism](docs/runbooks/prism-integration.md)
+- [Incident rendu](docs/runbooks/incident-render.md)
+- [Maintenance et outils de qualification](scripts/README.md)
+- [Proposition Solar / Vision (sécurité, preuve de rendu, intégration Prism)](PROPOSITION-SOLAR-VISION.md)
+- [Work items vers 20/20](WORK-ITEMS.md)
 
-`npm run code:map` refreshes the derived index; `npm run code:check` rejects drift.
-`npm run code:read -- <path-or-symbol>` and `npm run code:find -- <query>` inspect
-the current source graph. `npm run check:architecture` also verifies active local
-documentation and named commands. Historical ADRs and evidence describe their own
-candidate, not the current runtime.
+`npm run code:map` régénère l'index dérivé ; `npm run code:check` rejette
+le drift. `npm run code:read -- <path-or-symbol>` et
+`npm run code:find -- <query>` inspectent le graphe source courant.
+`npm run check:architecture` vérifie aussi la documentation locale active
+et les commandes nommées. Les ADR historiques et les preuves décrivent
+leur propre candidat, pas le runtime courant.
 
-## Limits, honestly
+## Issues ouvertes
 
-- Qualification is local only (5 October 2026): 512 distinct transactions
-  paced over 2500 ms, 137 then 144 distinct states per second, 60 frames / 60
-  counter values verified frame by frame, ~191 unit tests. It does not prove
-  authenticated production access, physical camera behaviour, Pulsar
-  composition or deployment.
-- Pulsar still rejects unsupported surface, mask and blend content — Vision →
-  Pulsar parity is not established.
-- The Vision checkpoint states explicitly: no proof of universal pixel parity
-  with Solar, no hard 10 ms bound for all scenes, physical scanout not
-  measured.
-- The deployed Canvas source route answered 404 in the qualification proof;
-  the mTLS / delegation-broker flow was not exercised.
-- Launcher synchronisation and account-scoped local source storage remain
-  integration tasks.
+- [#5](https://github.com/ZabLaboratory/Solar/issues/5) — chore(ci) : découpler
+  check-bundle-size des noms de chunks `@lumencast/runtime` (basse priorité,
+  ouverte depuis 2026-06-04).
 
-## Open issues
+## Repos liés
 
-- [#5](https://github.com/ZabLaboratory/Solar/issues/5) — chore(ci): decouple
-  check-bundle-size from `@lumencast/runtime` chunk names (low priority, open
-  since 2026-06-04).
-
-## Related repositories
-
-- [Lumencast/lumencast-vision](https://github.com/Lumencast/lumencast-vision) —
-  the Vision renderer (Rust, retained GPU) that Solar hosts
-- [Lumencast/lumencast-protocol](https://github.com/Lumencast/lumencast-protocol) —
-  LSDP/1 and LSML specifications
-- [Lumencast/lumencast-lsdp-native](https://github.com/Lumencast/lumencast-lsdp-native) —
-  native LSDP server (LSDP-TCP/2.0-draft2) Solar connects to
-- [ZabLaboratory/Orion](https://github.com/ZabLaboratory/Orion) — show runtime,
-  executes Blue and publishes LSML over LSDP
-- [ZabLaboratory/ZabCanvas](https://github.com/ZabLaboratory/ZabCanvas) — scene
-  authoring, revisions and LSMLZ bundles
-- [ZabLaboratory/Prism](https://github.com/ZabLaboratory/Prism) — control
-  station, the integration target for Solar
-- [ZabLaboratory/Pulsar](https://github.com/ZabLaboratory/Pulsar) — headless OBS
-  diffusion, CEF consumer of Solar's front canvas
-- [ZabLaboratory/Blue](https://github.com/ZabLaboratory/Blue) — blueprint engine
-  whose programs Orion executes
+- [Lumencast/lumencast-vision](https://github.com/Lumencast/lumencast-vision) — le moteur Vision (Rust, GPU retained) que Solar héberge
+- [Lumencast/lumencast-protocol](https://github.com/Lumencast/lumencast-protocol) — spécifications LSDP/1 et LSML
+- [Lumencast/lumencast-lsdp-native](https://github.com/Lumencast/lumencast-lsdp-native) — serveur LSDP natif (LSDP-TCP/2.0-draft2) auquel Solar se connecte
+- [ZabLaboratory/Orion](https://github.com/ZabLaboratory/Orion) — runtime de show, exécute Blue et publie LSML sur LSDP
+- [ZabLaboratory/ZabCanvas](https://github.com/ZabLaboratory/ZabCanvas) — authoring de scènes, révisions et bundles LSMLZ
+- [ZabLaboratory/Prism](https://github.com/ZabLaboratory/Prism) — station de contrôle, cible d'intégration de Solar
+- [ZabLaboratory/Pulsar](https://github.com/ZabLaboratory/Pulsar) — diffusion headless OBS, consommateur CEF du canvas frontal de Solar
+- [ZabLaboratory/Blue](https://github.com/ZabLaboratory/Blue) — moteur de blueprints dont Orion exécute les programmes
