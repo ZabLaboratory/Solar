@@ -1,5 +1,11 @@
 # Qualifier Solar, Orion et CEF
 
+> **Statut — dernière vérification : 2026-12-08.** `@zablab/solar` v3.0.1,
+> dernier commit 2026-11-21 (PR #90). Actif, qualifié localement, pas encore
+> intégré à Prism. Solar est le client LSDP côté hôte ; Vision est le seul
+> moteur de rendu — un seul chemin de rendu, pas deux moteurs. Voir le
+> [README](../../README.md).
+
 Propriétaire : Solar pour rendu/paquet/récepteur, Orion pour exécution/publication
 native, ZabCanvas pour admission/signature/source. Chaque preuve reste dans son dépôt.
 Les worktrees actifs et les sessions applicatives restent préservés. Ne jamais
@@ -104,3 +110,4 @@ commande de qualification courante et ne doit pas régénérer la documentation 
 Voir
 [la maturité et le certificat](../development/maturity.md) pour résultats,
 frontières et branchements restants dans Prism.
+
