@@ -1,5 +1,14 @@
 # Motion runtime contract and audit — 2026-10-10
 
+> **Status — last verified 2026-12-08.** `@zablab/solar` v3.0.1, last commit
+> 2026-11-21 (PR #90). Active, qualified locally
+> (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 Oct 2026), not yet integrated
+> into Prism. Solar is the host-side LSDP client; Vision is the only renderer
+> — one render path, not two engines. See the [README](../../README.md).
+
+> This document is an audit record dated 2026-10-10; its findings describe the
+> runtime as of that date.
+
 Owner: Solar playback; Vision owns retained drawing and GPU effects. This runtime
 continues the sponsor-motion and continuous-motion worktrees. Prism integration
 and Pulsar Program qualification remain separate. The actual consumer
@@ -173,3 +182,4 @@ This is reference-specific vector rotoscoping, not automatic semantic rig recove
 The shape adapter also reuses accepted meshes during presentation-only updates.
 Open paths now terminate explicitly before tessellation instead of leaving the
 builder active. CPU diagnostics reject non-default stroke trim explicitly.
+
