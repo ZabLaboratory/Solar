@@ -1,7 +1,7 @@
 # Solar — Architecture
 
 > **Statut — dernière vérification : 2026-12-08.** `@zablab/solar` v3.0.1,
-> dernier commit lu `1bbb975d` (2026-12-08, docs), dernier commit
+> dernier commit lu en phase 1 : `1bbb975d` (2026-12-08, docs), dernier commit
 > fonctionnel 2026-11-21 (PR #90). Actif, qualifié localement
 > (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 octobre 2026), pas encore
 > intégré à Prism. Solar est le client LSDP côté hôte ; Vision est le seul
