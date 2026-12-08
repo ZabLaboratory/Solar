@@ -1,5 +1,16 @@
 # Solar
 
+## Status
+
+Last verified **2026-12-08**. Package `@zablab/solar` **v3.0.1**. Last commit
+2026-11-21 (PR #90). Status: **active, qualified locally, not yet integrated
+into Prism.** Local qualification verdict (5 October 2026):
+`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION` — ready for Prism integration, not a
+production claim. See [docs/development/maturity.md](docs/development/maturity.md)
+and the [README](README.md) for the full status, ecosystem placement and the
+Solar↔Vision articulation: Solar is the host-side LSDP client, Vision is the
+only renderer — a single render path, not two engines.
+
 ## Current runtime
 
 Solar is the host-side LSDP client for the Zablab broadcast platform. Native LSDP
