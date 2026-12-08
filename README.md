@@ -6,7 +6,7 @@
 
 - **Dernière vérification : 2026-12-08.**
 - Package `@zablab/solar` **v3.0.1**, privé (`"private": true`), Node `>= 22`.
-- Dernier commit lu : `1bbb975d` (2026-12-08, corrections de documentation [Anaïs], phase 1).
+- Dernier commit lu en phase 1 : `1bbb975d` (2026-12-08, corrections de documentation [Anaïs]).
   Dernier commit fonctionnel : 2026-11-21, PR #90, « Integrate verified native scene presentation and Vision provenance ».
 - Statut : **actif, qualifié localement, pas encore intégré à Prism.**
 - Verdict de qualification locale (5 octobre 2026) : `PASS_LOCAL_READY_FOR_PRISM_INTEGRATION` — prêt pour l'intégration Prism, **pas une preuve de production**. Voir [docs/development/maturity.md](docs/development/maturity.md).
