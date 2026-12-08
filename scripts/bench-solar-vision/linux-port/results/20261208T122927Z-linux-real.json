@@ -1,0 +1,70 @@
+{
+  "schema": "solar-vision-bench.v1",
+  "mode": "linux-real",
+  "mode_label": "real-linux: Vision render_sequence 60 pas 1280x720 + LSDP 300 mutations",
+  "engine": "real-linux",
+  "simulated": false,
+  "started_at": "2026-12-08T12:30:07.064Z",
+  "host": {
+    "os": "linux",
+    "arch": "x64",
+    "cpus": 4,
+    "node": "v24.22.1",
+    "memory_gb": 7.8
+  },
+  "vision": {
+    "adapter": "llvmpipe (LLVM 17.0.6, 256 bits)",
+    "backend": "Vulkan",
+    "initialization_ms": 3070.1849389999998,
+    "steps": 60,
+    "wall_ms": 21189.9,
+    "steps_per_s": 2.8,
+    "patch_ms": {
+      "p50": 0.3442,
+      "p95": 0.4949
+    },
+    "render_and_patch_ms": {
+      "p50": 278.1722,
+      "p95": 470.8447
+    },
+    "distinct_pngs": null,
+    "frames_dir": "linux-port/run-bench-60/frames"
+  },
+  "lsdp": {
+    "applied": 300,
+    "count": 300,
+    "wall_ms": 4700.5,
+    "mutations_per_s": 63.8,
+    "final_counter": "0300/0512",
+    "state_hash": "tree-sha256:42eb80e54edaba0bde5ea5e82bc992995ff98e308a353542d439b941bb86efd8",
+    "local_hash": "tree-sha256:42eb80e54edaba0bde5ea5e82bc992995ff98e308a353542d439b941bb86efd8"
+  },
+  "metrics": {
+    "prepare_ms": 26.898,
+    "mutations_total": 300,
+    "mutations_per_s_overall": 63.8,
+    "distinct_states_presented_total": null,
+    "distinct_states_per_s_overall": 2.8,
+    "mutation_apply_ms": {
+      "p50": 0.3442,
+      "p95": 0.4949
+    },
+    "render_and_patch_ms": {
+      "p50": 278.1722,
+      "p95": 470.8447
+    },
+    "dropped": 0,
+    "resyncs": 0,
+    "final_state_hash": "tree-sha256:42eb80e54edaba0bde5ea5e82bc992995ff98e308a353542d439b941bb86efd8"
+  },
+  "criteria": {
+    "C1_mutations_ge_300_per_s": false,
+    "C2_states_ge_120_per_s": false,
+    "C3_stream_60fps": null,
+    "C4_integrity": false,
+    "C5_anti_drop": true,
+    "C6_stretch_states_ge_300_per_s": false
+  },
+  "verdict": "FAIL",
+  "note": "C3 null : pas d'horloge de présentation dans render_sequence, pas de CEF sur Linux. C1/C2 sur lavapipe (rasteriseur logiciel) : le rendu borne, pas le patch LSDP. Voir LINUX-PORT-REPORT.md."
+}
