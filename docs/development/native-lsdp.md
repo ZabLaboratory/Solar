@@ -1,5 +1,11 @@
 # Native LSDP in Solar
 
+> **Status — last verified 2026-12-08.** `@zablab/solar` v3.0.1, last commit
+> 2026-11-21 (PR #90). Active, qualified locally
+> (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 Oct 2026), not yet integrated
+> into Prism. Solar is the host-side LSDP client; Vision is the only renderer
+> — one render path, not two engines. See the [README](../../README.md).
+
 The native Rust server remains unchanged. Solar owns its reception host in
 `src/server/`, exported as `@zablab/solar/server`; the browser is its subscriber.
 The application main host must start one shared instance and supply its TCP
@@ -319,3 +325,4 @@ Runtime tests also cover ACK timing, renderer failure and lifecycle aborts.
 The exact upstream browser files and vectors are byte-pinned in
 `vendor/lsdp-native-browser`; their owner/provenance are documented there.
 CEF screenshots remain a separate host-level proof.
+
