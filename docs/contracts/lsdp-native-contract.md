@@ -37,8 +37,31 @@
 - La reprise démontrée dans la qualification est dans la validité des
   références réelles (cinq minutes) et de la readiness (une minute) ;
   aucune autorité Blue hors ligne indéfinie n'est ajoutée.
+- Reprise `since_sequence` (gel LSDP/2.0, préparée, **dormante**) :
+  `NativeLSDPOptions.resume` (défaut `false`) fait tenter un replay
+  (`subscribe` avec `stateHash` courant + `since_sequence`) avant le
+  snapshot complet ; tout échec (`VERSION_GAP`, champ inconnu,
+  connexion perdue) retombe sur le snapshot complet. Le serveur actuel
+  rejette le champ : le flag doit rester OFF tant que le serveur
+  n'annonce pas le support. Voir
+  [ADR-003](../adr/ADR-003-lsdp-tcp-only.md).
 
-## 4. Hors contrat
+## 4. Consommateur orion/state → scène
+
+- `SolarReceptionServer.startOrionSceneControl(config)` branche le
+  consommateur `orion/state` (`orion.scene-control.v1`) sur la ressource
+  `orion/state` : chaque décision `{scene_id, scene_version, stream_id}`
+  sur une lane `program` / `preview` est appliquée dans l'ordre, avec
+  idempotence (activation id / `stream_id`), retry unique sur
+  `BASE_MISMATCH`, et arrêt fail-closed sur patch refusé. Deux modes :
+  **patch** (compteur `/defaults/<counterKey>`, comportement du banc
+  2026-12-08) et **swap** (avec `SceneResolver` : chargement du LSML
+  par `scene_id` + `scene_version` depuis la bibliothèque de scènes,
+  vérification par re-lecture). Non auto-démarré : l'hôte Prism appelle
+  explicitement. Voir
+  [orion-scene-control.md](../development/orion-scene-control.md).
+
+## 5. Hors contrat
 
 - Le flux mTLS / delegation broker n'a pas été exercé dans la
   qualification du 5 octobre 2026.
