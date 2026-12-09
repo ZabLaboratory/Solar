@@ -10,6 +10,10 @@ import {
   document,
   change,
 } from "../helpers/native-runtime-composition";
+import {
+  FakeObsWebSocket,
+  installFakeObsWebSocket,
+} from "../helpers/fake-obs-websocket";
 
 describe("native Solar composition attachment", () => {
   beforeEach(() => {
@@ -19,13 +23,23 @@ describe("native Solar composition attachment", () => {
     mocks.compositionPublisherOptions = null;
   });
 
-  async function coordinated(varyProjection = false) {
+  async function coordinated(
+    varyProjection = false,
+    extraOptions: Partial<MountOptions> = {},
+  ) {
     const initial = structuredClone(document);
     const candidate = {
       ...initial,
       defaults: { "__lit.text.title": "candidate" },
     };
-    const ready = await setup(initial, "", undefined, varyProjection);
+    const ready = await setup(
+      initial,
+      "",
+      undefined,
+      varyProjection,
+      undefined,
+      extraOptions,
+    );
     let state: unknown = initial;
     let sequence = 0;
     const deliver = async (phase: string) => {
@@ -457,6 +471,88 @@ describe("native Solar composition attachment", () => {
       vi.useRealTimers();
       ready.runtime.disconnect();
     }
+  });
+
+  describe("scene hints (Pulsar ROI)", () => {
+    const hintOptions = {
+      sceneHints: {
+        pulsarWebSocketUrl: "ws://127.0.0.1:4455",
+        heartbeatMs: 60000,
+      },
+    };
+    const handshake = () => {
+      const socket = FakeObsWebSocket.instances[0]!;
+      socket.open();
+      socket.hello();
+      socket.identified();
+      return socket;
+    };
+
+    it("émet avec le viewport de la projection quand elle existe", async () => {
+      const restore = installFakeObsWebSocket();
+      try {
+        const ready = await setup(
+          structuredClone(document),
+          "",
+          undefined,
+          false,
+          undefined,
+          hintOptions,
+        );
+        const socket = handshake();
+        const event = change();
+        event.mutation.beforeHash = nativeTreeHash(document);
+        await ready.receive(event, ready.context("lsdp.state.subscription/1"));
+        const requests = socket.vendorRequests();
+        expect(requests).toHaveLength(1);
+        const requestData = (requests[0]!.d as Record<string, unknown>)
+          .requestData as Record<string, unknown>;
+        // Le reçu de composition Vision fait 640×480 : le viewport du hint
+        // vient de la projection (`currentProjection`), pas de
+        // `nativeComposition` — les deux valent 640×480 ici par construction
+        // (`projectComposition` exige sceneSize === nativeComposition), la
+        // branche projection est couverte par ce test, la branche repli par
+        // le test scalaire sans projection.
+        expect(requestData).toMatchObject({ frame_id: 1, cut: false });
+        expect(requestData.regions).toEqual([
+          {
+            top: 0,
+            bottom: 480,
+            left: 0,
+            right: 640,
+            class: "background",
+            priority: -0.1,
+          },
+        ]);
+        ready.runtime.disconnect();
+        expect(socket.closed).toBe(1);
+      } finally {
+        restore();
+      }
+    });
+
+    it("émet cut=true sur une transition coordonnée", async () => {
+      const restore = installFakeObsWebSocket();
+      try {
+        const ready = await coordinated(false, hintOptions);
+        const socket = handshake();
+        await ready.deliver("prepare");
+        let requests = socket.vendorRequests();
+        expect(requests).toHaveLength(1);
+        expect(
+          (requests[0]!.d as Record<string, unknown>).requestData,
+        ).toMatchObject({ cut: true });
+        await ready.deliver("commit");
+        requests = socket.vendorRequests();
+        expect(requests).toHaveLength(2);
+        expect(
+          (requests[1]!.d as Record<string, unknown>).requestData,
+        ).toMatchObject({ cut: true });
+        ready.runtime.disconnect();
+      } finally {
+        restore();
+      }
+    });
   });
 });
 
