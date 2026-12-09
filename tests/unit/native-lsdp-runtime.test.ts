@@ -7,6 +7,13 @@ import { NativeLsdpRuntime } from "../../src/engine/native-lsdp-runtime";
 import type { MountOptions } from "../../src/types";
 import type { SceneSourceDelivery } from "../../src/scenes/types";
 import { nativeManifest } from "../helpers/native-source";
+import { compositionFrame } from "../helpers/vision-composition-frame";
+import {
+  FakeObsWebSocket,
+  ThrowingObsWebSocket,
+  ThrowingStringObsWebSocket,
+  installFakeObsWebSocket,
+} from "../helpers/fake-obs-websocket";
 
 const mocks = vi.hoisted(() => ({
   subscribeConflicts: 0,
@@ -122,6 +129,7 @@ async function setup(
   initial: unknown = document,
   selector?: string,
   resource = "scene",
+  extraOptions: Partial<MountOptions> = {},
 ) {
   const scene = {
     applyPatch: vi.fn(async () => {}),
@@ -142,6 +150,7 @@ async function setup(
     },
     token: "",
     mode: "test",
+    ...extraOptions,
     sceneSourceProvider: { get: vi.fn(async () => origin) },
     onStatus: vi.fn(),
     onError: vi.fn(),
@@ -602,6 +611,319 @@ describe("native Solar subscriber", () => {
       runtime.disconnect();
       vi.useRealTimers();
     }
+  });
+
+  describe("scene hints (Pulsar ROI)", () => {
+    const hintDocument = {
+      ...document,
+      layout: {
+        kind: "frame",
+        id: "root",
+        size: { w: 1280, h: 720 },
+        children: [
+          {
+            kind: "text",
+            id: "title",
+            bind: { value: "__lit.text.title" },
+            size: { w: 560, h: 120 },
+            position: { x: 248, y: 256 },
+          },
+        ],
+      },
+    };
+    const hintOptions = {
+      sceneHints: {
+        pulsarWebSocketUrl: "ws://127.0.0.1:4455",
+        heartbeatMs: 60000,
+      },
+    };
+    // Le viewport physique (`nativeComposition`) est renseigné APRÈS le
+    // montage : `NativeSceneFrames.prepare` projette la composition dès
+    // qu'il est présent, et la scène mockée de ce fichier n'a pas de reçu
+    // de composition Vision — le rendu du snapshot lèverait
+    // `VISION_NATIVE_COMPOSITION_FRAME_REQUIRED`. Le runtime lit
+    // `options.nativeComposition` au moment de l'émission, donc le
+    // renseigner après `setup()` met en scène exactement le même état.
+    const withViewport = (options: MountOptions) => {
+      options.nativeComposition = { width: 1280, height: 720 };
+    };
+    const hintChange = () => {
+      const event = change();
+      event.mutation.beforeHash = nativeTreeHash(hintDocument);
+      return event;
+    };
+    const handshake = () => {
+      const socket = FakeObsWebSocket.instances[0]!;
+      socket.open();
+      socket.hello();
+      socket.identified();
+      return socket;
+    };
+
+    it("émet SetSceneHints avec le rectangle texte sur le chemin scalaire", async () => {
+      const restore = installFakeObsWebSocket();
+      try {
+        const { runtime, receive, context, options } = await setup(
+          hintDocument,
+          undefined,
+          "scene",
+          hintOptions,
+        );
+        withViewport(options);
+        const socket = handshake();
+        await receive(hintChange(), context("lsdp.state.subscription/1"));
+        const requests = socket.vendorRequests();
+        expect(requests).toHaveLength(1);
+        const data = requests[0]!.d as Record<string, unknown>;
+        expect(data.vendorName).toBe("pulsar");
+        expect(data.requestType).toBe("SetSceneHints");
+        expect(data.requestData).toEqual({
+          frame_id: 1,
+          regions: [
+            {
+              top: 0,
+              bottom: 720,
+              left: 0,
+              right: 1280,
+              class: "background",
+              priority: -0.1,
+            },
+            {
+              top: 256,
+              bottom: 376,
+              left: 248,
+              right: 808,
+              class: "text",
+              priority: 0.1,
+            },
+          ],
+          cut: false,
+          complexity: (560 * 120) / (1280 * 720),
+        });
+        runtime.disconnect();
+        expect(socket.closed).toBe(1);
+      } finally {
+        restore();
+      }
+    });
+
+    it("émet cut=true avec fond + texte sur le chemin complet", async () => {
+      const restore = installFakeObsWebSocket();
+      try {
+        const { runtime, receive, context, scene, options } = await setup(
+          hintDocument,
+          undefined,
+          "scene",
+          hintOptions,
+        );
+        withViewport(options);
+        // Le chemin complet re-rend la scène : `prepare` projette la
+        // composition dès que `nativeComposition` est présent, il faut donc
+        // un vrai reçu Vision sur la scène mockée (identité + 1280×720).
+        const frame = compositionFrame();
+        frame.sceneId = document.scene_id;
+        frame.sceneVersion = version;
+        frame.sceneSize = [1280, 720];
+        frame.sceneScale = [1, 1];
+        frame.atlasSize = [1280, 720];
+        frame.canvasSize = [1280, 720];
+        frame.owners[0]!.localSize = [1280, 720];
+        frame.owners[0]!.localToWorld = [1, 0, 0, 1, 0, 0];
+        frame.captures[0]!.localToWorld = [1, 0, 0, 1, 20, 30];
+        frame.surfaces[0]!.sceneRect = [0, 0, 1280, 720];
+        frame.surfaces[0]!.atlasRect = [0, 0, 1280, 720];
+        const sceneWithFrame = scene as unknown as {
+          sceneId: string;
+          sceneVersion: string;
+          compositionFrame: unknown;
+        };
+        sceneWithFrame.sceneId = document.scene_id;
+        sceneWithFrame.sceneVersion = version;
+        sceneWithFrame.compositionFrame = frame;
+        scene.canApplyPatch.mockReturnValue(false);
+        const socket = handshake();
+        await receive(hintChange(), context("lsdp.state.subscription/1"));
+        const requests = socket.vendorRequests();
+        expect(requests).toHaveLength(1);
+        const requestData = (requests[0]!.d as Record<string, unknown>)
+          .requestData as Record<string, unknown>;
+        expect(requestData).toMatchObject({ frame_id: 1, cut: true });
+        expect(requestData.regions).toHaveLength(2);
+        runtime.disconnect();
+      } finally {
+        restore();
+      }
+    });
+
+    it("n'émet rien sans viewport (ni projection ni nativeComposition)", async () => {
+      const restore = installFakeObsWebSocket();
+      try {
+        const { runtime, receive, context } = await setup(
+          hintDocument,
+          undefined,
+          "scene",
+          {
+            sceneHints: {
+              pulsarWebSocketUrl: "ws://127.0.0.1:4455",
+              heartbeatMs: 60000,
+            },
+          },
+        );
+        const socket = handshake();
+        await receive(hintChange(), context("lsdp.state.subscription/1"));
+        expect(socket.vendorRequests()).toHaveLength(0);
+        runtime.disconnect();
+      } finally {
+        restore();
+      }
+    });
+
+    it("sans URL, aucun émetteur n'est créé", async () => {
+      const restore = installFakeObsWebSocket();
+      try {
+        const { runtime, receive, context, options } = await setup(
+          hintDocument,
+          undefined,
+          "scene",
+          {
+            sceneHints: { pulsarWebSocketUrl: "" },
+          },
+        );
+        withViewport(options);
+        expect(FakeObsWebSocket.instances).toHaveLength(0);
+        expect(options.onError).not.toHaveBeenCalled();
+        await receive(hintChange(), context("lsdp.state.subscription/1"));
+        expect(FakeObsWebSocket.instances).toHaveLength(0);
+        runtime.disconnect();
+      } finally {
+        restore();
+      }
+    });
+
+    it("signale une configuration invalide sans faire échouer le montage", async () => {
+      const restore = installFakeObsWebSocket();
+      try {
+        const { runtime, receive, context, options } = await setup(
+          hintDocument,
+          undefined,
+          "scene",
+          {
+            sceneHints: {
+              pulsarWebSocketUrl: "ws://127.0.0.1:4455",
+              heartbeatMs: 0,
+            },
+          },
+        );
+        withViewport(options);
+        expect(options.onError).toHaveBeenCalledWith({
+          code: "SCENE_HINTS_FAILED",
+          message: expect.stringContaining("SCENE_HINTS_HEARTBEAT_INVALID"),
+          recoverable: true,
+        });
+        expect(FakeObsWebSocket.instances).toHaveLength(0);
+        await expect(
+          receive(hintChange(), context("lsdp.state.subscription/1")),
+        ).resolves.toMatchObject({ level: "received" });
+        runtime.disconnect();
+      } finally {
+        restore();
+      }
+    });
+
+    it("absorbe une panne de connexion et le signale sans bloquer le runtime", async () => {
+      const restore = installFakeObsWebSocket(ThrowingObsWebSocket);
+      try {
+        const { runtime, receive, context, options } = await setup(
+          hintDocument,
+          undefined,
+          "scene",
+          hintOptions,
+        );
+        withViewport(options);
+        expect(options.onError).toHaveBeenCalledWith({
+          code: "SCENE_HINTS_FAILED",
+          message: expect.stringContaining("CONNECT_FAIL"),
+          recoverable: true,
+        });
+        await expect(
+          receive(hintChange(), context("lsdp.state.subscription/1")),
+        ).resolves.toMatchObject({ level: "received" });
+        runtime.disconnect();
+      } finally {
+        restore();
+      }
+    });
+
+    it("formate une erreur non-Error via String() dans le rapport", async () => {
+      const restore = installFakeObsWebSocket(ThrowingStringObsWebSocket);
+      try {
+        const { runtime, receive, context, options } = await setup(
+          hintDocument,
+          undefined,
+          "scene",
+          hintOptions,
+        );
+        withViewport(options);
+        expect(options.onError).toHaveBeenCalledWith({
+          code: "SCENE_HINTS_FAILED",
+          message: expect.stringContaining("BOOM_STRING"),
+          recoverable: true,
+        });
+        await expect(
+          receive(hintChange(), context("lsdp.state.subscription/1")),
+        ).resolves.toMatchObject({ level: "received" });
+        runtime.disconnect();
+      } finally {
+        restore();
+      }
+    });
+
+    it("n'émet rien pour un changement d'une autre lane", async () => {
+      const restore = installFakeObsWebSocket();
+      try {
+        const collection = {
+          a: structuredClone(hintDocument),
+          b: structuredClone(hintDocument),
+        };
+        const { runtime, receive, context, options } = await setup(
+          collection,
+          "a",
+          "scene",
+          hintOptions,
+        );
+        withViewport(options);
+        const socket = handshake();
+        const event = change();
+        event.mutation.beforeHash = nativeTreeHash(collection);
+        event.mutation.operations = [
+          {
+            op: "replace",
+            path: "/b/defaults/__lit.text.title",
+            value: "other lane",
+          },
+        ];
+        await receive(event, context("lsdp.state.subscription/1"));
+        expect(socket.vendorRequests()).toHaveLength(0);
+        const own = change();
+        own.sequence = 2;
+        own.mutation.id = "2".padStart(32, "0");
+        own.receipt.transactionId = own.mutation.id;
+        collection.b.defaults["__lit.text.title"] = "other lane";
+        own.mutation.beforeHash = nativeTreeHash(collection);
+        own.mutation.operations = [
+          {
+            op: "replace",
+            path: "/a/defaults/__lit.text.title",
+            value: "own lane",
+          },
+        ];
+        await receive(own, context("lsdp.state.subscription/1"));
+        expect(socket.vendorRequests()).toHaveLength(1);
+        runtime.disconnect();
+      } finally {
+        restore();
+      }
+    });
   });
 });
 
