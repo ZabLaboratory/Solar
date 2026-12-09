@@ -86,6 +86,73 @@ const MAX_RUNTIME_IMAGE_BYTES = 64 * 1024 * 1024;
 const MAX_RUNTIME_IMAGE_ASSET_BYTES = 8 * 1024 * 1024;
 const MAX_CONCURRENT_IMAGE_REQUESTS = 8;
 
+/**
+ * D-11 corpus (#42): an `allowedHosts` entry must name a public DNS host.
+ * Rejected: IP literals (v4, v6, exotic encodings such as `0x7f.0.0.1`
+ * or a bare integer), mono-labels, special-use suffixes (`.localhost`,
+ * `.invalid`, `.test`, `.example`, `.local`, `.home.arpa`, `.internal`,
+ * `.localdomain`, `.lan`, `.corp`, `.home`), and structurally dead
+ * entries (port, userinfo, wildcard, space, empty). An invalid entry is
+ * ignored — it never matches — so a bundle cannot smuggle a rejected
+ * host past the gate by listing it. Matching itself stays exact
+ * (`hosts.includes(url.hostname)`, D-3).
+ */
+const SPECIAL_USE_SUFFIXES = [
+  "localhost",
+  "invalid",
+  "test",
+  "example",
+  "local",
+  "home.arpa",
+  "internal",
+  "localdomain",
+  "lan",
+  "corp",
+  "home",
+];
+
+export function isValidAllowedHostEntry(entry: unknown): boolean {
+  if (typeof entry !== "string") return false;
+  const host = entry.toLowerCase();
+  if (host.length === 0 || host.length > 253) return false;
+  if (
+    host.includes(":") ||
+    host.includes("/") ||
+    host.includes("@") ||
+    host.includes(" ") ||
+    host.includes("*") ||
+    host.includes("?") ||
+    host.includes("#")
+  )
+    return false;
+  const labels = host.split(".");
+  if (labels.length < 2) return false;
+  if (
+    labels.some(
+      (label) =>
+        label.length === 0 ||
+        label.length > 63 ||
+        !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label),
+    )
+  )
+    return false;
+  if (labels.every((label) => /^(0x[0-9a-f]+|\d+)$/.test(label))) return false;
+  if (
+    SPECIAL_USE_SUFFIXES.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    )
+  )
+    return false;
+  return true;
+}
+
+function allowedHosts(document: LSMLDocument): string[] {
+  const hosts = (document.assets as { allowedHosts?: unknown } | undefined)
+    ?.allowedHosts;
+  if (!Array.isArray(hosts)) return [];
+  return hosts.filter(isValidAllowedHostEntry) as string[];
+}
+
 type DynamicImageEntry = {
   path: string;
   bytes: Uint8Array;
@@ -271,7 +338,9 @@ export class NativeSceneAssets {
         format === "svg+xml" ? "svg" : format === "jpeg" ? "jpg" : format;
       return this.admitDynamicImage(bytes, extension);
     }
-    if (typeof value !== "string" || !/^https?:\/\//.test(value)) {
+    if (typeof value === "string" && value.startsWith("http://"))
+      throw new Error("Scene image scheme is not allowed: http:");
+    if (typeof value !== "string" || !/^https:\/\//.test(value)) {
       const bytes = typeof value === "string" ? this.files[value] : undefined;
       return {
         path: String(value),
@@ -280,9 +349,7 @@ export class NativeSceneAssets {
       };
     }
     const url = new URL(value);
-    const hosts =
-      (document.assets as { allowedHosts?: string[] } | undefined)
-        ?.allowedHosts ?? [];
+    const hosts = allowedHosts(document);
     if (url.username || url.password || !hosts.includes(url.hostname))
       throw new Error(`Scene image host is not allowed: ${url.hostname}`);
     const cached = this.remote.get(value);
@@ -343,8 +410,8 @@ export class NativeSceneAssets {
           );
         const finalURL = new URL(response?.url || url.href);
         if (
-          !hosts.includes(finalURL.hostname) ||
-          !["http:", "https:"].includes(finalURL.protocol)
+          finalURL.protocol !== "https:" ||
+          !hosts.includes(finalURL.hostname)
         )
           throw new Error("Scene image redirect host is not allowed.");
         const type =
