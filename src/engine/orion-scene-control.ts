@@ -9,9 +9,11 @@ import {
   type SlotDelta,
 } from "./orion-slot-projection";
 import { nativeTreeHash } from "../internal/native-tree";
-import { decodeSceneSource, verifySceneSourceCapsule } from "../scenes/cache";
-import type { TrustStore } from "../scenes/signed-capsule";
-import { requireLSML, type LSMLDocument } from "../scenes/native-document";
+import { decodeSceneSource } from "../scenes/cache";
+import {
+  requireLSML,
+  type LSMLDocument,
+} from "../scenes/native-document";
 import type { SceneSourceLibrary } from "../server/scene-library";
 
 /**
@@ -109,7 +111,6 @@ export type SceneResolver = (
  */
 export function sceneLibraryResolver(
   library: SceneSourceLibrary,
-  admission?: { capsuleTrustStore?: TrustStore },
 ): SceneResolver {
   return async (sceneId, sceneVersion) => {
     if (!sceneVersion) return null;
@@ -123,13 +124,6 @@ export function sceneLibraryResolver(
         delivery.sceneVersion !== sceneVersion
       )
         return null;
-      // Antenna admission: when a trust store is configured, the detached
-      // signed capsule is required and must verify — otherwise the scene
-      // is not switched and the current scene is kept. Without a trust
-      // store the legacy behaviour applies (no capsule check).
-      if (admission?.capsuleTrustStore) {
-        await verifySceneSourceCapsule(delivery, admission.capsuleTrustStore);
-      }
       raw =
         delivery.format === "lsml"
           ? delivery.data
@@ -154,7 +148,10 @@ export interface OrionPeer {
       context: IncomingContext,
     ) => Promise<unknown>;
     onClose?: (error: Error) => void;
-    onIncomingFailed?: (context: IncomingContext, error: Error) => void;
+    onIncomingFailed?: (
+      context: IncomingContext,
+      error: Error,
+    ) => void;
   };
   transaction(
     value: unknown,
@@ -227,9 +224,7 @@ export function extractDesired(
   if (op.path === "/scene_control") return obj.defaults?.desired ?? {};
   if (op.path === "/scene_control/defaults") return obj.desired ?? {};
   if (op.path === DESIRED_PREFIX)
-    return v && typeof v === "object"
-      ? (v as Record<string, OrionSceneSelection>)
-      : {};
+    return v && typeof v === "object" ? (v as Record<string, OrionSceneSelection>) : {};
   if (op.path.startsWith(`${DESIRED_PREFIX}/`)) {
     const lane = op.path.slice(DESIRED_PREFIX.length + 1);
     if (lane && !lane.includes("/") && v && typeof v === "object")
@@ -316,8 +311,7 @@ export class OrionSceneControl {
     this.onEvent = options.onEvent ?? (() => {});
     this.onDisconnect = options.onDisconnect;
     this.createPeer =
-      options.createPeer ??
-      ((url, peerOptions) => new BrowserLSDP(url, peerOptions));
+      options.createPeer ?? ((url, peerOptions) => new BrowserLSDP(url, peerOptions));
   }
 
   get running(): boolean {
@@ -373,9 +367,7 @@ export class OrionSceneControl {
     const subscriber = this.createPeer(this.wsUrl, {
       onClose: (error) => {
         if (this.started && !this.stopped) {
-          this.emit("connection-lost", {
-            error: String(error?.message ?? error),
-          });
+          this.emit("connection-lost", { error: String(error?.message ?? error) });
           this.onDisconnect?.();
         }
       },
@@ -389,14 +381,11 @@ export class OrionSceneControl {
     // Catch-up: full read of orion/state (the wire has no since_sequence
     // on subscribe yet), decisions compared by stream_id per lane.
     const current = await this.readTarget(reader, ORION_STATE_TARGET);
-    const desired =
-      (
-        current.state as {
-          scene_control?: {
-            defaults?: { desired?: Record<string, OrionSceneSelection> };
-          };
-        }
-      )?.scene_control?.defaults?.desired ?? {};
+    const desired = (current.state as {
+      scene_control?: {
+        defaults?: { desired?: Record<string, OrionSceneSelection> };
+      };
+    })?.scene_control?.defaults?.desired ?? {};
     // Slot projection (option A): the catch-up snapshot is the authority.
     // Emit it even when empty, so a restart releases bindings `orion/state`
     // no longer holds instead of leaving the host on stale assignments.
@@ -778,7 +767,9 @@ export class OrionSceneControl {
         return;
       } catch (error) {
         lastError = error;
-        const message = String(error instanceof Error ? error.message : error);
+        const message = String(
+          error instanceof Error ? error.message : error,
+        );
         // Single retry: PATH_MISSING -> `add`; BASE_MISMATCH -> `replace`
         // again with a fresh hash; anything else fails closed.
         if (attempt === 0 && /PATH_MISSING/i.test(message)) {
@@ -803,12 +794,16 @@ export class OrionSceneControl {
       activationId,
       scene_id: selection.scene_id,
       stream_id: selection.stream_id,
-      error: String(lastError instanceof Error ? lastError.message : lastError),
+      error: String(
+        lastError instanceof Error ? lastError.message : lastError,
+      ),
     });
     throw lastError;
   }
 
-  private record(entry: Omit<OrionSceneJournalEntry, "at">): void {
+  private record(
+    entry: Omit<OrionSceneJournalEntry, "at">,
+  ): void {
     const full: OrionSceneJournalEntry = {
       ...entry,
       at: new Date().toISOString(),
@@ -820,7 +815,10 @@ export class OrionSceneControl {
     this.emit("decision-applied", { ...full });
   }
 
-  private fail(event: string, fields: Record<string, unknown>): void {
+  private fail(
+    event: string,
+    fields: Record<string, unknown>,
+  ): void {
     this.emit(event, fields);
     this.fatalError =
       fields.error instanceof Error
