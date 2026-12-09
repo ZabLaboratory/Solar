@@ -139,8 +139,7 @@ export function buildSceneHint(input: BuildSceneHintInput): SceneHint | null {
     const bottom = Math.min(height, Math.ceil(rect.y + rect.height));
     if (right - left < SCENE_HINTS_MIN_SIDE_PX) continue;
     if (bottom - top < SCENE_HINTS_MIN_SIDE_PX) continue;
-    const priority =
-      rect.priority === undefined ? 0.1 : rect.priority;
+    const priority = rect.priority === undefined ? 0.1 : rect.priority;
     if (!isFiniteNumber(priority)) continue;
     changedArea += (right - left) * (bottom - top);
     regions.push({
@@ -304,8 +303,7 @@ export class SceneHintsEmitter {
     this.password = options.password ?? "";
     this.heartbeatMs = options.heartbeatMs ?? SCENE_HINTS_HEARTBEAT_MS;
     if (this.heartbeatMs <= 0) throw new Error("SCENE_HINTS_HEARTBEAT_INVALID");
-    this.transport =
-      options.transport ?? new BrowserWebSocketTransport();
+    this.transport = options.transport ?? new BrowserWebSocketTransport();
     this.hasher = options.hasher ?? webCryptoSha256Base64;
     this.onError = options.onError ?? (() => {});
   }
@@ -356,6 +354,11 @@ export class SceneHintsEmitter {
    */
   emitChange(input: BuildSceneHintInput): void {
     if (this.state === "closed") return;
+    // Un frameId invalide ne doit pas être « réparé » par la monotonie
+    // (max(-3, 0) = 0 émettrait un hint fond seul) : rien n'est émis.
+    // Correction phase 5 : le test fail-open de la phase 3 l'exigeait
+    // déjà, mais `emitChange` ne le respectait pas.
+    if (!Number.isSafeInteger(input.frameId) || input.frameId < 0) return;
     // Monotonie garantie côté émetteur (resync LSDP, voir `lastFrameId`).
     const effectiveFrameId = Math.max(input.frameId, this.lastFrameId + 1);
     let hint: SceneHint | null = null;
