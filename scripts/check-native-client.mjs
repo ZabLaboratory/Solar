@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 const expected = {
+  // src/browser.js carries the Solar D-15 change (HELLO `lsdp.v2`,
+  // chantier 2/7, 2026-12-09) on top of the vendored upstream bytes;
+  // the pin below is the hash of the file as committed on this branch.
   "src/browser.js":
-    "9cf6448ea01cd93b7907baea6d77b2d45d0e7ddd8f9d9048100071ad1b0e5ec7",
+    "2cc7881b2ad4d75b33bcf83114e26b7584881e296a4a68e38047742058a05cbb",
   "src/error.js":
     "53bd68fb8bd16b83cdfa573a5335153c5573609c14e4d46dfb81212cd833c7d1",
   "src/strict-json.js":
-    "b715e31adf77a69fd567a7c6dca5cebace20b17319b066adbcfb9b2227f6760e",
+    "12f3c6179cd08cc6d08e0fb6b53a6aa017d26402f436e121d593ae6fd31cce3e",
   "tree-vectors.json":
     "e4066846f38b9c9c6c2171f008470242334a5660c92c066f91919c688c85237f",
 };

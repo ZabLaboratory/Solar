@@ -1,10 +1,14 @@
 # Contrat LSDP natif (tel qu'utilisé par Solar)
 
-> **Statut — dernière vérification : 2026-12-08.** Wire :
-> **LSDP-TCP/2.0-draft2**. Serveur : serveur LSDP natif Rust
-> (`Lumencast/lumencast-lsdp-native`, `lsdpd`). Ce n'est **pas** LSDP/1
-> (WebSocket JSON, spec publiée). Voir
-> [ADR-003](../adr/ADR-003-lsdp-tcp-only.md).
+> **Statut — dernière vérification : 2026-12-09 (chantier 2/7).**
+> Wire : **`lsdp.v2`** (D-15, valeur unique tranchée ; l'ancienne
+> valeur `lsdp/2.0-tcp` de la ligne 139 du §3 de la spec était un
+> erratum, corrigé côté `lumencast-protocol`). Serveur : serveur LSDP
+> natif Rust (`Lumencast/lumencast-lsdp-native`, `lsdpd`). Ce n'est
+> **pas** LSDP/1 (WebSocket JSON, spec publiée). Voir
+> [ADR-003](../adr/ADR-003-lsdp-tcp-only.md). Pendant la fenêtre D-15,
+> les HELLO `LSDP-TCP/2.0-draft2` et `lsdp/2.0-tcp` restent acceptés
+> en entrée (marqueur `D15-WINDOW`).
 
 ## 1. Ce que Solar attend du serveur
 

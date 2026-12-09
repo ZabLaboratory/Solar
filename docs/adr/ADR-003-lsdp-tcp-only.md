@@ -44,20 +44,32 @@ natif Rust (`Lumencast/lumencast-lsdp-native`, `lsdpd`).
 Le gel LSDP/2.0 + LSML 1.2 (`Lumencast/lumencast-protocol`, main
 `46bafae4`, 18 décisions D-1 à D-18) renomme le wire. État côté Solar :
 
-- **Noms gelés (D-15).** Binding TCP : sous-protocole `lsdp.v2`, champ
-  HELLO `wire: "lsdp/2.0-tcp"` (§3 de la spec). Binding WebSocket :
-  sous-protocole `lsdp.v2-ws`, **frames texte JSON uniquement, binaire
-  interdit** (§4). Tension réelle : D-15 nomme le binding TCP `lsdp.v2`
-  mais le HELLO porte `lsdp/2.0-tcp` — deux chaînes différentes (nom de
-  sous-protocole vs champ `wire`). Ne pas les confondre.
+- **Noms gelés (D-15) — TRANCHÉS (chantier 2/7, 2026-12-09).** Valeur
+  unique : **`lsdp.v2`** pour le champ HELLO `wire` du binding TCP
+  comme pour le nom du binding ; sous-protocole WebSocket
+  `lsdp.v2-ws`, **frames texte JSON uniquement, binaire interdit**
+  (§4). Tension résolue : D-15, D-1, l'ADR 0001 Accepted (option C),
+  le tableau §2 de la spec et le titre du §3 disent tous `lsdp.v2` ;
+  seule la ligne 139 du §3 (`wire: "lsdp/2.0-tcp"`) divergeait — une
+  occurrence, un exemple dans une liste de frames, pas une décision ;
+  c'est une scorie du nommage draft2, corrigée par erratum côté
+  `lumencast-protocol` (branche `Anaïs-Recherche-lsdp-2-wire-d15`).
+  `lsdp/2.0-tcp` contient `/`, invalide comme token de sous-protocole
+  (RFC 6455) : il ne peut pas servir de nom unifié des deux bindings.
+  Choisir `lsdp/2.0-tcp` aurait exigé de réécrire D-15, D-1, l'ADR 0001
+  et le tableau §2 ; choisir `lsdp.v2` ne touche qu'une ligne de spec.
 - **Ce qui est fait.** Le client navigateur vendored
-  (`vendor/lsdp-native-browser/src/browser.js`) accepte désormais le
-  HELLO serveur `lsdp/2.0-tcp` en plus de `LSDP-TCP/2.0-draft2` et
-  retient le nom négocié (`this.wire`) ; le pin octet est mis à jour
-  (`scripts/check-native-client.mjs`). Solar annonce toujours
-  `LSDP-TCP/2.0-draft2` (`NATIVE_WIRE`) tant que le binaire packagé
-  n'a pas migré ; `NATIVE_WIRE_V2` est déclaré à côté, non utilisé pour
-  l'envoi.
+  (`vendor/lsdp-native-browser/src/browser.js`) **envoie désormais
+  `lsdp.v2`** dans son HELLO et accepte le HELLO serveur sous
+  `lsdp.v2`, `lsdp/2.0-tcp` et `LSDP-TCP/2.0-draft2` (acceptation
+  transitoire `D15-WINDOW`, retrait = étape 5 ci-dessous) ; le nom
+  négocié est retenu (`this.wire`) ; le pin octet est mis à jour
+  (`scripts/check-native-client.mjs`). Solar annonce `lsdp.v2`
+  (`NATIVE_WIRE`, `src/server/native-server.ts`) et exige un manifest
+  packagé `wire: "lsdp.v2"` ; `NATIVE_WIRE_V2` (l'ancien nom §3,
+  déclaré mais jamais utilisé pour l'envoi) est supprimé. Les scripts
+  de packaging (`check-native-package.mjs`, `package-native-server.mjs`)
+  et les fixtures des tests outillés suivent la même valeur.
 - **Ce qui n'est PAS fait — et pourquoi.** Le sous-protocole WS n'est
   pas renommé en `lsdp.v2-ws` : le `lsdp.v2-ws` gelé est du texte JSON,
   framing différent du binaire actuel. Renommer sans le client
@@ -65,12 +77,19 @@ Le gel LSDP/2.0 + LSML 1.2 (`Lumencast/lumencast-protocol`, main
   un binding que le client ne sait pas honorer. B1 n'est pas dans cette
   branche.
 - **Séquence de déploiement coordonnée (rien ne bascule seul).**
-  1. Le serveur déploie l'acceptation double (`draft2` + `lsdp/2.0-tcp`)
-     et l'endpoint `lsdp.v2-ws` texte-JSON.
+  Grâce à l'acceptation transitoire des trois valeurs en entrée sur
+  les trois côtés (serveur, Solar, Orion — marqueur `D15-WINDOW`),
+  l'ordre à l'intérieur de la fenêtre n'importe plus : chaque côté
+  peut basculer en premier sans casser le handshake des deux autres.
+  La fenêtre reste une seule opération planifiée, avec vérification
+  du handshake de bout en bout après chaque bascule :
+  1. Le serveur déploie l'annonce `lsdp.v2` (+ acceptation transitoire
+     `draft2` + `lsdp/2.0-tcp`) et l'endpoint `lsdp.v2-ws` texte-JSON.
   2. Le nouveau client WS texte-JSON (B1) est livré.
-  3. Solar bascule l'envoi + le manifest + les pins.
-  4. Orion migre son client.
-  5. Retrait de `draft2`.
+  3. Solar bascule l'envoi + le manifest + les pins (cette branche).
+  4. Orion migre son client (cette branche, déjà `lsdp.v2`).
+  5. Retrait des acceptations transitoires (`D15-WINDOW`) sur les
+     trois côtés.
 - **D-9 — divergence constatée, code non touché (décision Mathias en
   attente).** Le rapport d'impact disait « Solar conforme de facto » ;
   c'est vrai pour le rendu (`JSON.stringify`, 13/13 cas du corpus) mais

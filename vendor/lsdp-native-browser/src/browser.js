@@ -1,16 +1,25 @@
 import { strictJSON } from "./strict-json.js";
 import { LSDPError, deferred } from "./error.js";
-export const WIRE = "LSDP-TCP/2.0-draft2";
 /**
- * LSDP/2.0 frozen HELLO wire name (spec section 3, D-15). Accepted in the server
- * HELLO since the server branch answers with it; NOT sent yet, and the
- * `lsdp.v2.draft2` sub-protocol below is NOT renamed: the frozen WS
- * binding (`lsdp.v2-ws`, text JSON, spec section 4) is a different framing from
- * the binary framing this client speaks. Renaming the sub-protocol
- * without the text-JSON client (B1) would offer a binding this client
- * cannot honour. See docs/adr/ADR-003-lsdp-tcp-only.md.
+ * LSDP/2.0 frozen HELLO wire name (D-15, chantier 2/7, 2026-12-09) :
+ * valeur unique **`lsdp.v2`** — envoyée dans le HELLO de ce client.
+ * La valeur `lsdp/2.0-tcp` de la ligne 139 du §3 de la spec était un
+ * erratum (corrigé côté `lumencast-protocol`, branche
+ * `Anaïs-Recherche-lsdp-2-wire-d15`) ; D-15, D-1, l'ADR 0001 Accepted,
+ * le tableau §2 et le titre du §3 disent tous `lsdp.v2`.
+ * D15-WINDOW : le HELLO serveur est accepté sous `lsdp.v2`, sous
+ * `lsdp/2.0-tcp` (valeur §3 annoncée par l'ancienne branche du
+ * serveur) et sous `LSDP-TCP/2.0-draft2` (déployé) — acceptation
+ * transitoire uniquement, retrait = étape 5 du plan de fenêtre
+ * (ADR-003). Le sous-protocole `lsdp.v2.draft2` ci-dessous n'est PAS
+ * renommé : le `lsdp.v2-ws` gelé est du texte JSON, framing différent
+ * du binaire actuel. Renommer sans le client texte-JSON (B1)
+ * offrirait un binding que ce client ne sait pas honorer.
+ * Voir docs/adr/ADR-003-lsdp-tcp-only.md.
  */
-export const WIRE_V2 = "lsdp/2.0-tcp";
+export const WIRE = "lsdp.v2";
+export const WIRE_SECTION3 = "lsdp/2.0-tcp";
+export const WIRE_LEGACY = "LSDP-TCP/2.0-draft2";
 const DEFAULT = {
   frameBytes: 65536,
   windowBytes: 1048576,
@@ -167,7 +176,9 @@ export class BrowserLSDP {
       if (this.remote || channel !== 0 || id !== 0n) throw new LSDPError("INVALID_HELLO");
       const hello = strictJSON(decoder.decode(body));
       if (
-        (hello.wire !== WIRE && hello.wire !== WIRE_V2) ||
+        (hello.wire !== WIRE &&
+          hello.wire !== WIRE_SECTION3 &&
+          hello.wire !== WIRE_LEGACY) ||
         hello.role !== "server" ||
         Object.keys(DEFAULT).some((k) => !Object.hasOwn(hello.limits ?? {}, k))
       )

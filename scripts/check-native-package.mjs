@@ -9,7 +9,7 @@ const manifest = JSON.parse(
 );
 if (
   manifest.schema !== "solar.native-server.v1" ||
-  manifest.wire !== "LSDP-TCP/2.0-draft2" ||
+  manifest.wire !== "lsdp.v2" ||
   !/^[a-f0-9]{40}$/.test(manifest.source_revision)
 )
   throw new Error("Invalid native package manifest.");

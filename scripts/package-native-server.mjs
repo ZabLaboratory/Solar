@@ -40,7 +40,7 @@ if (previous !== undefined) {
     typeof previous !== "object" ||
     Array.isArray(previous) ||
     previous.schema !== "solar.native-server.v1" ||
-    previous.wire !== "LSDP-TCP/2.0-draft2" ||
+    previous.wire !== "lsdp.v2" ||
     !revisionPattern.test(previous.source_revision ?? "") ||
     !previous.binaries ||
     typeof previous.binaries !== "object" ||
@@ -80,7 +80,7 @@ if (previous !== undefined) {
 const target = resolve(root, key, name);
 const manifest = {
   schema: "solar.native-server.v1",
-  wire: "LSDP-TCP/2.0-draft2",
+  wire: "lsdp.v2",
   source_revision: values.revision,
   binaries: {
     ...previous?.binaries,

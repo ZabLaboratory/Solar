@@ -51,7 +51,7 @@ function seedPackage(root, options = {}) {
   const relative = "dist/native/win32-x64/lsdpd.exe";
   const manifest = {
     schema: options.schema ?? "solar.native-server.v1",
-    wire: "LSDP-TCP/2.0-draft2",
+    wire: "lsdp.v2",
     source_revision: revision,
     binaries: {
       "win32-x64": {
