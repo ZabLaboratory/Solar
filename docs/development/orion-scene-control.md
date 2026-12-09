@@ -51,6 +51,18 @@ nulle part.
   re-appliquerait avec un id déterministe → `ID_REUSED` → arrêt.
   Redémarrage sur déconnexion peer et sur recovery serveur.
   `status()` expose `orionSceneControl: boolean`.
+- **Slots `__cam.slots.*` (option A, Orion ADR 020 §4) — lecture
+  implémentée, 2026-12-09 (chantier 5/7).** Confirmation : Solar ne
+  lisait les slots que depuis les `defaults` du document de scène
+  (chemin 1.1, miroir Orion) — jamais depuis `orion/state`. Ajouté :
+  `src/engine/orion-slot-projection.ts` (extraction pure, fail-closed),
+  `onSlots` sur le consommateur (snapshot complet au démarrage puis à
+  chaque changement) et traversant dans `startOrionSceneControl` ;
+  l'hôte branche `onSlots` sur `applyReservedLeaves({ slots })`.
+  Tests : 5 nouveaux (extraction, catch-up, deltas live, libération,
+  re-livraison). Reste côté Orion : l'émission n'est pas implémentée.
+- **Observabilité** : `appliedScenes()` (dernière scène appliquée par
+  lane), `slotSnapshot()`, événements `slots-changed`.
 - **Tests** : `tests/unit/orion-scene-control.test.ts`, 11/11, avec
   faux serveur LSDP en mémoire (hash `nativeTreeHash` réel,
   `ID_REUSED`, `BASE_MISMATCH`, `PATH_MISSING`). Leçon du faux :
@@ -59,16 +71,24 @@ nulle part.
 
 ## Bloqueurs restants (décisions Mathias / architecture)
 
-1. **Qui fournit le registre des scènes ?** Le registre du banc
-   (`native-burst` / `native-burst-alt`, lanes program → `scene`,
-   preview → `solar/preview`, `counterKey __lit.text.text_msxz43eh_1`,
-   `counterTotal 512`) est un banc, pas une source de production.
-2. **Qui fournit les bundles par `scene_id` ?** Prism ? La
-   bibliothèque Solar synchronisée depuis la gateway ZabCanvas
-   (`SceneSourceLibrary`) ? Le mode swap dépend de cette réponse.
-3. **Rôle de Prism** : déclencheur des décisions vs Solar exécuteur —
-   à confirmer explicitement avant d'activer en production.
-4. **Sémantique `scene_changed` / remise de `seq` à 1** côté serveur
+1. **Q-M8 — source du registre et des bundles (question fermée).**
+   Voir `docs/development/m8-scene-registry.md` §5 : option A (Prism
+   fournit registre + bundles, recommandé), B (bibliothèque Solar
+   synchronisée depuis ZabCanvas), C (registre publié dans
+   `orion/state`). Tant que Q-M8 n'est pas tranchée : pas d'activation
+   en production, pas de registre de production.
+2. **Rôle de Prism** : déclencheur des décisions vs Solar exécuteur —
+   spécifié comme contrat hôte (`m8-scene-registry.md` §5) ; à
+   confirmer explicitement avant d'activer en production.
+3. **Sémantique `scene_changed` / remise de `seq` à 1** côté serveur
    pour un swap par `route` — à vérifier contre le `lsdpd` déployé.
-5. **Preuve e2e** contre vrai `lsdpd` + vrai sink Orion à rejouer
+4. **Preuve e2e** contre vrai `lsdpd` + vrai sink Orion à rejouer
    pour le module TypeScript (le prototype `.mjs` l'a été, 8/8).
+5. **Slots, côté Orion** : l'émission dans `orion/state` (ADR 020 §4)
+   n'est pas implémentée ; la lecture Solar est prête et sans effet
+   tant qu'Orion n'émet pas.
+6. **Non auto-démarrage confirmé** (chantier 5/7) : le consommateur
+   exige registre + source de bundles fournis par l'hôte, n'a ni
+   registre ni source par défaut, et un démarrage automatique
+   écrirait (patch) ou switcherait (swap) sans décision. Voir
+   `m8-scene-registry.md` §5, « Non auto-démarré ».
