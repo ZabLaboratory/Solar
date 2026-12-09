@@ -1,9 +1,15 @@
 # État de l'admission signée côté Solar (gel LSDP/2.0)
 
-> **Statut : documenté seulement, 2026-12-09, branche
-> `Anaïs-Recherche-solar-lsdp-2`. Rien n'est implémenté ici, par
-> décision : le format de capsule et la racine de confiance sont
-> absents du gel LSDP/2.0.**
+> **Statut : implémenté en branche `Anaïs-Recherche-solar-lsdp-2`,
+> 2026-12-09 (chantier capsule signée).** Format
+> `lsdp-signed-capsule/1` : voir
+> [signed-capsule-1.md](./signed-capsule-1.md), implémentation
+> `src/scenes/signed-capsule.ts`, vérification branchée sur le chemin
+> antenne (`sceneLibraryResolver` + `verifySceneSourceCapsule`), bypass
+> `provenance` fermé (`NativeSceneAssets` re-vérifie le digest).
+> Non activé en production : aucune racine de confiance de production
+> n'est configurée, `capsuleTrustStore` est opt-in ; sans racine, le
+> comportement legacy s'applique (documenté, à retirer à l'activation).
 
 ## Ce que Solar fait aujourd'hui
 

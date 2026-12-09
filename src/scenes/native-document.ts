@@ -56,7 +56,11 @@ export function defaultsPatch(
     if (
       key.startsWith("__cam.") ||
       key.startsWith("__animation.") ||
-      key === "__audio.mix"
+      key === "__audio.mix" ||
+      // D-7 (gel LSDP/2.0): `__lit.*` is reserved, seeded only via
+      // `bundle.defaults`; runtimes are read-only — never patch it.
+      key === "__lit" ||
+      key.startsWith("__lit.")
     )
       continue;
     patch[key] = next.defaults?.[key];
@@ -216,6 +220,27 @@ export function visionTextPatch(
   return result;
 }
 
+/** D-6 (gel LSDP/2.0): a static field and its `bind.*` twin are mutually exclusive. */
+function exclusiveOrThrow(
+  node: Record<string, unknown>,
+  staticField: string,
+  bindField: string,
+): void {
+  const bind = node.bind as Record<string, unknown> | undefined;
+  const hasBind =
+    bind != null &&
+    bind[bindField] !== undefined &&
+    bind[bindField] !== null;
+  const hasStatic = node[staticField] !== undefined && node[staticField] !== null;
+  if (hasBind && hasStatic) {
+    const nodeId =
+      typeof node.id === "string" ? node.id : "(no id)";
+    throw new Error(
+      `D-6: ${JSON.stringify({ nodeId, field: `${staticField}/bind.${bindField}`, reason: "static and bind are mutually exclusive" })}`,
+    );
+  }
+}
+
 function prepareTextBindings(variant: LSMLDocument): Record<string, string> {
   const bindings: Record<string, string> = Object.create(null);
   const defaults = { ...variant.defaults };
@@ -228,6 +253,7 @@ function prepareTextBindings(variant: LSMLDocument): Record<string, string> {
     if (!value || typeof value !== "object") return;
     const node = value as Record<string, unknown>;
     if (node.kind === "text" || node.type === "text") {
+      exclusiveOrThrow(node, "value", "value");
       const bind = node.bind as Record<string, unknown> | undefined;
       const path = bind?.value;
       // Repeater row bindings belong to the row context, not scene defaults.
@@ -282,11 +308,23 @@ export class NativeSceneAssets {
     private readonly hostImages?: SceneImageAssetsProvider,
     private readonly onImages?: (started: number) => void,
   ) {
-    if (
-      !("provenance" in origin) &&
-      (origin.sceneId !== origin.blueManifest.scene_id ||
-        origin.sceneVersion !== origin.blueManifest.scene_version ||
-        origin.revision !== origin.blueManifest.scene_revision)
+    if ("provenance" in origin) {
+      // Local authoring: the marker alone never suffices. Re-verify the
+      // integrity claim at the point of use — the source digest must match
+      // the delivered bytes and the scene version must be well-formed.
+      // This is integrity, not authentication: only a verified signed
+      // capsule admits a scene to the antenna (see signed-capsule.ts).
+      if (
+        origin.sourceDigest !==
+          `sha256:${bytesToHex(sha256(origin.data))}` ||
+        !/^sha256:[a-f0-9]{64}$/.test(origin.sceneVersion)
+      ) {
+        throw new Error("Local authoring source integrity mismatch.");
+      }
+    } else if (
+      origin.sceneId !== origin.blueManifest.scene_id ||
+      origin.sceneVersion !== origin.blueManifest.scene_version ||
+      origin.revision !== origin.blueManifest.scene_revision
     ) {
       throw new Error("Native source Blue manifest identity mismatch.");
     }
@@ -669,6 +707,7 @@ export class NativeSceneAssets {
       if (!value || typeof value !== "object") return;
       const node = value as Record<string, unknown>;
       if (node.kind === "image" || node.type === "image") {
+        exclusiveOrThrow(node, "src", "src");
         const bind = node.bind as Record<string, unknown> | undefined;
         const path = bind?.src;
         if (typeof path === "string" && Object.hasOwn(defaults, path)) {
