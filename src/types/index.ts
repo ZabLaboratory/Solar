@@ -36,6 +36,7 @@ export type SolarErrorCode =
   | "VISION_PATCH_FAILED"
   | "VISION_EFFECT_UNSUPPORTED"
   | "NATIVE_COMPOSITION_FAILED"
+  | "SCENE_HINTS_FAILED"
   | "SOUND_FAILED"
   | "CAMERA_CAPTURE_FAILED";
 
@@ -50,6 +51,20 @@ export interface MountOptions {
   nativeComposition?: { width: number; height: number };
   /** Optional derived-plan channel, valid only for a physical A/B lane host. */
   nativeCompositionLSDP?: NativeCompositionLSDPOptions;
+  /**
+   * Opt-in : émet les hints de scène `pulsar:SetSceneHints` vers
+   * l'obs-websocket de Pulsar (ROI texte/fond, voir
+   * `src/engine/scene-hints-emitter.ts`). L'URL et le mot de passe sont
+   * fournis par l'hôte — jamais en dur, jamais commités — et l'hôte ne
+   * renseigne ce champ que sur la lane Program (une seule lane émet vers
+   * un même Pulsar : son `lastAcceptedFrameId` est unique). Absent =
+   * émetteur inactif, comportement strictement identique à main.
+   */
+  sceneHints?: {
+    pulsarWebSocketUrl: string;
+    pulsarWebSocketPassword?: string;
+    heartbeatMs?: number;
+  };
   /** Trusted host-supplied font bytes; source identity and assets stay pinned. */
   fontAssetsProvider?: (
     signal: AbortSignal,
