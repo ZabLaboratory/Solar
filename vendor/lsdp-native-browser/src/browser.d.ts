@@ -14,6 +14,12 @@ export class BrowserLSDP {
     onIncomingFailed?: (context: IncomingContext, error: Error) => void;
     onClose?: (error: Error) => void;
   };
+  /**
+   * Wire name negotiated in the server HELLO (`WIRE` or `WIRE_V2`).
+   * Optional: worker-based peers (`NativeWorkerClient`) speak the same
+   * protocol but do not expose the negotiated name.
+   */
+  wire?: string;
   readonly ready: Promise<void>;
   transaction(value: unknown, options?: { signal?: AbortSignal }): Promise<unknown>;
   close(): void;
