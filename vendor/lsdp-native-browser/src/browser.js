@@ -1,6 +1,16 @@
 import { strictJSON } from "./strict-json.js";
 import { LSDPError, deferred } from "./error.js";
 export const WIRE = "LSDP-TCP/2.0-draft2";
+/**
+ * LSDP/2.0 frozen HELLO wire name (spec section 3, D-15). Accepted in the server
+ * HELLO since the server branch answers with it; NOT sent yet, and the
+ * `lsdp.v2.draft2` sub-protocol below is NOT renamed: the frozen WS
+ * binding (`lsdp.v2-ws`, text JSON, spec section 4) is a different framing from
+ * the binary framing this client speaks. Renaming the sub-protocol
+ * without the text-JSON client (B1) would offer a binding this client
+ * cannot honour. See docs/adr/ADR-003-lsdp-tcp-only.md.
+ */
+export const WIRE_V2 = "lsdp/2.0-tcp";
 const DEFAULT = {
   frameBytes: 65536,
   windowBytes: 1048576,
@@ -68,6 +78,7 @@ export class BrowserLSDP {
     this.channel = 1;
     this.sendSequence = 0;
     this.receiveSequence = 0;
+    this.wire = WIRE;
     this.buffer = new Uint8Array();
     this.pendingBytes = 0;
     this.closed = false;
@@ -156,11 +167,12 @@ export class BrowserLSDP {
       if (this.remote || channel !== 0 || id !== 0n) throw new LSDPError("INVALID_HELLO");
       const hello = strictJSON(decoder.decode(body));
       if (
-        hello.wire !== WIRE ||
+        (hello.wire !== WIRE && hello.wire !== WIRE_V2) ||
         hello.role !== "server" ||
         Object.keys(DEFAULT).some((k) => !Object.hasOwn(hello.limits ?? {}, k))
       )
         throw new LSDPError("INCOMPATIBLE_WIRE");
+      this.wire = hello.wire;
       this.remote = limits(hello.limits);
       this.credit = this.remote.windowBytes;
       this.profiles = hello.profiles ?? [];
