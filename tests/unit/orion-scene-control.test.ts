@@ -9,6 +9,11 @@ import {
   type OrionSceneJournal,
   type OrionSceneRegistry,
 } from "../../src/engine/orion-scene-control";
+import {
+  applySlotDelta,
+  extractSlotsFromOp,
+  extractSlotsFromState,
+} from "../../src/engine/orion-slot-projection";
 import type { LSMLDocument } from "../../src/scenes/native-document";
 
 const version = `sha256:${"1".repeat(64)}`;
@@ -147,6 +152,51 @@ class FakeServer {
         beforeHash,
         afterHash,
         operations: [op],
+      },
+      receipt: {
+        transactionId: activationId,
+        target,
+        stateHash: afterHash,
+      },
+    };
+    for (const peer of [...(this.subscribers.get(target) ?? [])])
+      await peer.options.onTransaction?.(event, {
+        metadata: { profile: "lsdp.state.subscription/1", target },
+        signal: new AbortController().signal,
+      });
+  }
+
+  /** Simulate Orion's sink publishing slot leaves into orion/state. */
+  async publishSlotOps(
+    ops: Array<{ op: string; path: string; value?: unknown }>,
+    activationId: string,
+  ): Promise<void> {
+    const target = "orion/state";
+    const entry = this.states.get(target)!;
+    const beforeHash = nativeTreeHash(entry.state);
+    for (const op of ops) {
+      if (
+        !setPath(
+          entry.state as Record<string, unknown>,
+          op.path,
+          op.value,
+          op.op === "add",
+        )
+      )
+        throw new Error("fake slot publish failed");
+    }
+    entry.seq += 1;
+    const afterHash = nativeTreeHash(entry.state);
+    const event = {
+      kind: "applied_change",
+      sequence: entry.seq,
+      mutation: {
+        id: activationId,
+        target,
+        format: "lsdp.apply/1",
+        beforeHash,
+        afterHash,
+        operations: ops,
       },
       receipt: {
         transactionId: activationId,
@@ -787,6 +837,228 @@ describe("OrionSceneControl, swap mode", () => {
     );
     await expect(control.waitApplied(1, 2000)).rejects.toThrow();
     expect(control.running).toBe(false);
+    await control.stop();
+  });
+});
+
+describe("orion/state slot projection (option A)", () => {
+  it("extracts slot leaves from a snapshot and ignores the rest", () => {
+    expect(
+      extractSlotsFromState({
+        scene_control: { defaults: { desired: {} } },
+        "__cam.slots.cam-left": "alice",
+        "__cam.slots.cam-right": "bob",
+        "__cam.slots.empty": "",
+        "__cam.slots.count": 42,
+        "__cam.slots.obj": { peer: "alice" },
+        "__cam.slots.bad/ref": "alice",
+        "__cam.viewer": "{}",
+        solar_presentation_program: 1,
+      }),
+    ).toEqual({ "cam-left": "alice", "cam-right": "bob" });
+    expect(extractSlotsFromState(null)).toEqual({});
+    expect(extractSlotsFromState("orion/state")).toEqual({});
+    expect(extractSlotsFromState({ "__cam.slots.cam-left": null })).toEqual({
+      "cam-left": null,
+    });
+  });
+
+  it("extracts slot leaves from apply ops (leaf, subtree, whole state)", () => {
+    expect(
+      extractSlotsFromOp({
+        op: "add",
+        path: "/__cam.slots.cam-left",
+        value: "alice",
+      }),
+    ).toEqual({ "cam-left": "alice" });
+    expect(
+      extractSlotsFromOp({
+        op: "replace",
+        path: "/__cam.slots.cam-left",
+        value: null,
+      }),
+    ).toEqual({ "cam-left": null });
+    expect(
+      extractSlotsFromOp({
+        op: "replace",
+        path: "/__cam.slots",
+        value: { "cam-left": "alice", "cam-right": "" },
+      }),
+    ).toEqual({ "cam-left": "alice" });
+    expect(
+      extractSlotsFromOp({
+        op: "add",
+        path: "/",
+        value: { "__cam.slots.cam-left": "alice", scene_control: {} },
+      }),
+    ).toEqual({ "cam-left": "alice" });
+    // Not slot ops: decision paths, removals, nested paths, bad values.
+    expect(
+      extractSlotsFromOp({
+        op: "replace",
+        path: "/scene_control/defaults/desired/program",
+        value: { scene_id: "native-burst" },
+      }),
+    ).toEqual({});
+    expect(
+      extractSlotsFromOp({ op: "remove", path: "/__cam.slots.cam-left" }),
+    ).toEqual({});
+    expect(
+      extractSlotsFromOp({
+        op: "replace",
+        path: "/__cam.slots.cam-left/extra",
+        value: "alice",
+      }),
+    ).toEqual({});
+    expect(
+      extractSlotsFromOp({
+        op: "replace",
+        path: "/__cam.slots.cam-left",
+        value: 42,
+      }),
+    ).toEqual({});
+    expect(extractSlotsFromOp(null)).toEqual({});
+  });
+
+  it("merges deltas into a snapshot (null releases the slot)", () => {
+    expect(
+      applySlotDelta({ "cam-left": "alice" }, { "cam-right": "bob" }),
+    ).toEqual({ "cam-left": "alice", "cam-right": "bob" });
+    expect(
+      applySlotDelta(
+        { "cam-left": "alice", "cam-right": "bob" },
+        { "cam-left": null },
+      ),
+    ).toEqual({ "cam-right": "bob" });
+  });
+
+  it("emits the catch-up slot snapshot at start, then live deltas", async () => {
+    const server = new FakeServer({
+      scene: sceneDocument(),
+      "solar/preview": null,
+      "orion/state": {
+        "__cam.slots.cam-left": "alice",
+        "__cam.slots.cam-right": "bob",
+      },
+    });
+    const events: Record<string, unknown>[] = [];
+    const slotsSeen: Record<string, string>[] = [];
+    const peers: FakePeer[] = [];
+    const createPeerOnServer = (
+      url: string,
+      options?: ConstructorParameters<
+        typeof import("../../vendor/lsdp-native-browser/src/browser.js").BrowserLSDP
+      >[1],
+    ) => {
+      const peer = new FakePeer(server, url);
+      if (options?.onTransaction)
+        peer.options.onTransaction = options.onTransaction;
+      if (options?.onClose) peer.options.onClose = options.onClose;
+      peers.push(peer);
+      return peer;
+    };
+    const control = new OrionSceneControl({
+      wsUrl: "ws://127.0.0.1:1/lsdp",
+      registry,
+      onEvent: (event) => events.push(event),
+      onSlots: (slots) => slotsSeen.push({ ...slots }),
+      createPeer: createPeerOnServer,
+    });
+    await control.start();
+    expect(slotsSeen).toEqual([{ "cam-left": "alice", "cam-right": "bob" }]);
+    expect(control.slotSnapshot()).toEqual({
+      "cam-left": "alice",
+      "cam-right": "bob",
+    });
+
+    await server.publishSlotOps(
+      [{ op: "replace", path: "/__cam.slots.cam-left", value: "carol" }],
+      "slot0001",
+    );
+    await turn();
+    await turn();
+    expect(slotsSeen.at(-1)).toEqual({
+      "cam-left": "carol",
+      "cam-right": "bob",
+    });
+
+    // Clear: null releases the slot, the snapshot drops the key.
+    await server.publishSlotOps(
+      [{ op: "replace", path: "/__cam.slots.cam-right", value: null }],
+      "slot0002",
+    );
+    await turn();
+    await turn();
+    expect(slotsSeen.at(-1)).toEqual({ "cam-left": "carol" });
+    expect(control.slotSnapshot()).toEqual({ "cam-left": "carol" });
+
+    // Re-delivery of the same assignment emits nothing new.
+    const seen = slotsSeen.length;
+    await server.publishSlotOps(
+      [{ op: "replace", path: "/__cam.slots.cam-left", value: "carol" }],
+      "slot0001",
+    );
+    await turn();
+    await turn();
+    expect(slotsSeen.length).toBe(seen);
+
+    // A decision and a slot change in one mutation apply both.
+    await server.publishSlotOps(
+      [
+        {
+          op: "add",
+          path: "/scene_control/defaults/desired/program",
+          value: {
+            scene_id: "native-burst",
+            scene_version: version,
+            stream_id: "proof-stream-0001",
+          },
+        },
+        { op: "add", path: "/__cam.slots.cam-caster-1", value: "dave" },
+      ],
+      "slot0003",
+    );
+    await control.waitApplied(1);
+    expect(control.slotSnapshot()).toEqual({
+      "cam-left": "carol",
+      "cam-caster-1": "dave",
+    });
+    expect(control.appliedScenes()).toEqual({
+      program: {
+        scene_id: "native-burst",
+        scene_version: version,
+        stream_id: "proof-stream-0001",
+      },
+    });
+    expect(
+      events.some(
+        (e) =>
+          e.event === "slots-changed" &&
+          (e.slots as Record<string, string>)["cam-caster-1"] === "dave",
+      ),
+    ).toBe(true);
+    await control.stop();
+  });
+
+  it("ignores malformed slot leaves live and keeps running", async () => {
+    const { server, createPeer } = setup();
+    const slotsSeen: Record<string, string>[] = [];
+    const control = new OrionSceneControl({
+      wsUrl: "ws://127.0.0.1:1/lsdp",
+      registry,
+      onSlots: (slots) => slotsSeen.push({ ...slots }),
+      createPeer,
+    });
+    await control.start();
+    expect(slotsSeen).toEqual([{}]);
+    await server.publishSlotOps(
+      [{ op: "add", path: "/__cam.slots.cam-left", value: 42 }],
+      "slot0001",
+    );
+    await turn();
+    await turn();
+    expect(slotsSeen).toEqual([{}]);
+    expect(control.running).toBe(true);
     await control.stop();
   });
 });
