@@ -132,6 +132,7 @@ async function setup(
   selector?: string,
   varyProjection = false,
   initialFailure?: Error,
+  extraOptions: Partial<MountOptions> = {},
 ) {
   const scenes: Array<ReturnType<typeof makeScene>> = [];
   function makeScene(frame: ReturnType<typeof compositionFrame>) {
@@ -210,6 +211,7 @@ async function setup(
     },
     token,
     mode: "test",
+    ...extraOptions,
     sceneSourceProvider: { get: vi.fn(async () => origin) },
     onStatus: vi.fn(),
     onError: vi.fn(),
