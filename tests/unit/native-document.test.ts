@@ -237,8 +237,8 @@ describe("native LSML mutation and runtime package", () => {
   it("direct transfer matches archive LSML/assets and preserves HTTP image mutation aliases", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
-      defaults: { logo: "https://images.example/first.png" },
+      assets: { allowedHosts: ["images.example.com"] },
+      defaults: { logo: "https://images.example.com/first.png" },
       layout: { kind: "image", bind: { src: "logo" } },
     };
     const origin: SceneSourceDelivery = {
@@ -276,7 +276,7 @@ describe("native LSML mutation and runtime package", () => {
       ),
     ).toEqual(archive);
     const patch = await assets.prepareImagePatch(
-      { logo: "https://images.example/second.png" },
+      { logo: "https://images.example.com/second.png" },
       direct.imageBindings,
       scene,
     );
@@ -284,7 +284,7 @@ describe("native LSML mutation and runtime package", () => {
     expect(patch.assets[0]!.bytes).toEqual(new Uint8Array([2]));
     patch.release();
     expect(fetchImage).toHaveBeenCalledTimes(2);
-    expect(scene.defaults.logo).toBe("https://images.example/first.png");
+    expect(scene.defaults.logo).toBe("https://images.example.com/first.png");
   });
   it("keeps positional camera authority out of Vision defaults without changing the native document", async () => {
     const scene = {
@@ -316,8 +316,8 @@ describe("native LSML mutation and runtime package", () => {
   it("packages permitted remote images in RAM, reuses bytes and preserves the raw URL", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
-      defaults: { champion: "https://images.example/champion.png" },
+      assets: { allowedHosts: ["images.example.com"] },
+      defaults: { champion: "https://images.example.com/champion.png" },
       layout: { kind: "image", bind: { src: "champion" } },
     };
     const before = structuredClone(scene);
@@ -379,10 +379,10 @@ describe("native LSML mutation and runtime package", () => {
   it("starts independent image requests together and deduplicates repeated bindings", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
+      assets: { allowedHosts: ["images.example.com"] },
       defaults: {
-        first: "https://images.example/first.png",
-        second: "https://images.example/second.png",
+        first: "https://images.example.com/first.png",
+        second: "https://images.example.com/second.png",
       },
       layout: {
         kind: "stack",
@@ -437,8 +437,8 @@ describe("native LSML mutation and runtime package", () => {
   it("uses trusted host bytes only after the LSML host policy and preserves URL deduplication", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
-      defaults: { logo: "https://images.example/logo.png" },
+      assets: { allowedHosts: ["images.example.com"] },
+      defaults: { logo: "https://images.example.com/logo.png" },
       layout: { kind: "image", bind: { src: "logo" } },
     };
     const origin: SceneSourceDelivery = {
@@ -474,7 +474,7 @@ describe("native LSML mutation and runtime package", () => {
       }),
     ).rejects.toThrow("host is not allowed");
     expect(get).toHaveBeenCalledOnce();
-    expect(scene.defaults.logo).toBe("https://images.example/logo.png");
+    expect(scene.defaults.logo).toBe("https://images.example.com/logo.png");
   });
   it("renders numeric scores as text without changing their numeric layout use or source", async () => {
     const scene = {
