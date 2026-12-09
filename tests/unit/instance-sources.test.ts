@@ -95,9 +95,9 @@ describe("active exact-version instance acquisition", () => {
     const initialImage = Uint8Array.from([44, 55, 66]);
     const nextImage = Uint8Array.from([77, 88, 99]);
     const imageResponses = new Map([
-      ["https://images.example/static.png", originalImage],
-      ["https://images.example/initial.png", initialImage],
-      ["https://images.example/next.png", nextImage],
+      ["https://images.example.com/static.png", originalImage],
+      ["https://images.example.com/initial.png", initialImage],
+      ["https://images.example.com/next.png", nextImage],
     ]);
     const fetchImage = vi.fn(async (input: RequestInfo | URL) => {
       const bytes = imageResponses.get(String(input));
@@ -116,7 +116,7 @@ describe("active exact-version instance acquisition", () => {
           {
             kind: "image",
             id: "static-remote",
-            src: "https://images.example/static.png",
+            src: "https://images.example.com/static.png",
             size: { w: 12, h: 12 },
           },
           {
@@ -129,9 +129,9 @@ describe("active exact-version instance acquisition", () => {
       },
       "lsml",
       new Map(),
-      { assets: { allowedHosts: ["images.example"] } },
+      { assets: { allowedHosts: ["images.example.com"] } },
     );
-    const rootImageUrl = "https://images.example/initial.png";
+    const rootImageUrl = "https://images.example.com/initial.png";
     const parent = await source(
       "remote-parent",
       {
@@ -149,7 +149,7 @@ describe("active exact-version instance acquisition", () => {
       new Map(),
       {
         defaults: { "game.logo": rootImageUrl },
-        assets: { allowedHosts: ["images.example"] },
+        assets: { allowedHosts: ["images.example.com"] },
       },
     );
     const immutableChildBytes = child.data.slice();
@@ -209,7 +209,7 @@ describe("active exact-version instance acquisition", () => {
     });
 
     const staged = await renderPackage!.resolveImages!({
-      "game.logo": "https://images.example/next.png",
+      "game.logo": "https://images.example.com/next.png",
     });
     expect(staged.values["game.logo"]).toMatch(
       /^assets\/solar-[a-f0-9]{64}\.png$/,
@@ -227,17 +227,17 @@ describe("active exact-version instance acquisition", () => {
     ).layout as { children: Array<{ src: unknown }> };
     expect(
       originalChildLayout.children[0]?.src,
-    ).toBe("https://images.example/static.png");
+    ).toBe("https://images.example.com/static.png");
     vi.unstubAllGlobals();
   });
 
   it("retries a child HTTP image after 404 without retaining the failed URL", async () => {
     const child = await source(
       "retry-child",
-      { kind: "image", src: "https://images.example/retry.png" },
+      { kind: "image", src: "https://images.example.com/retry.png" },
       "lsml",
       new Map(),
-      { assets: { allowedHosts: ["images.example"] } },
+      { assets: { allowedHosts: ["images.example.com"] } },
     );
     const parent = await source("retry-parent", {
       kind: "frame",
@@ -276,11 +276,11 @@ describe("active exact-version instance acquisition", () => {
   it("waits for sibling image leases before releasing after one child image fails", async () => {
     const failedChild = await source("failed-image-child", {
       kind: "image",
-      src: "https://images.example/failed.png",
+      src: "https://images.example.com/failed.png",
     });
     const delayedChild = await source("delayed-image-child", {
       kind: "image",
-      src: "https://images.example/delayed.png",
+      src: "https://images.example.com/delayed.png",
     });
     const parent = await source("parallel-image-parent", {
       kind: "frame",
@@ -307,7 +307,7 @@ describe("active exact-version instance acquisition", () => {
     const resolveImage = vi.fn(async (value: unknown) => {
       startedCount++;
       if (startedCount === 2) markBothStarted();
-      if (value === "https://images.example/failed.png")
+      if (value === "https://images.example.com/failed.png")
         throw new Error("HTTP 404");
       markDelayedStarted();
       return await new Promise<{
