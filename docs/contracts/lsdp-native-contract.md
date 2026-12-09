@@ -1,80 +1,77 @@
-# Contrat LSDP natif (tel qu'utilisé par Solar)
+# Native LSDP contract (as used by Solar)
 
-> **Statut — dernière vérification : 2026-12-09 (chantier 2/7).**
-> Wire : **`lsdp.v2`** (D-15, valeur unique tranchée ; l'ancienne
-> valeur `lsdp/2.0-tcp` de la ligne 139 du §3 de la spec était un
-> erratum, corrigé côté `lumencast-protocol`). Serveur : serveur LSDP
-> natif Rust (`Lumencast/lumencast-lsdp-native`, `lsdpd`). Ce n'est
-> **pas** LSDP/1 (WebSocket JSON, spec publiée). Voir
-> [ADR-003](../adr/ADR-003-lsdp-tcp-only.md). Pendant la fenêtre D-15,
-> les HELLO `LSDP-TCP/2.0-draft2` et `lsdp/2.0-tcp` restent acceptés
-> en entrée (marqueur `D15-WINDOW`).
+> **Status — last verified: 2026-12-09 (chantier 2/7).**
+> Wire: **`lsdp.v2`** (D-15, settled single value; the old
+> `lsdp/2.0-tcp` value in spec §3 l.139 was an erratum, fixed on the
+> `lumencast-protocol` side). Server: native Rust LSDP server
+> (`Lumencast/lumencast-lsdp-native`, `lsdpd`). This is **not** LSDP/1
+> (JSON WebSocket, published spec). See
+> [ADR-003](../adr/ADR-003-lsdp-tcp-only.md). During the D-15 window,
+> the `LSDP-TCP/2.0-draft2` and `lsdp/2.0-tcp` HELLOs remain accepted
+> on input (transitional, removal = step 5 of the window plan).
 
-## 1. Ce que Solar attend du serveur
+## 1. What Solar expects from the server
 
-- Une ressource LSML complète, lue via la binding WebSocket draft2 du
-  serveur Rust.
-- Un snapshot de ressource fragmenté, puis un abonnement au hash Merkle
-  de ce snapshot.
-- Des notifications atomiques `lsdp.apply/1`, appliquées dans l'ordre,
-  avec vérification de tous les hashes intermédiaires et sans
-  resynchronisation dans le cas nominal (512 transactions distinctes
-  cadencées sur 2500 ms dans la qualification du 5 octobre 2026).
-- Des reçus natifs (ACK) identifiant transaction et état.
+- A complete LSML resource, read via the server's draft2 WebSocket
+  binding.
+- A fragmented resource snapshot, then a subscription to that
+  snapshot's Merkle hash.
+- Atomic `lsdp.apply/1` notifications, applied in order, with
+  verification of every intermediate hash and no resynchronisation in
+  the nominal case (512 distinct transactions paced over 2500 ms in
+  the 5 October 2026 qualification).
+- Native receipts (ACKs) identifying transaction and state.
 
-## 2. Ce que Solar fournit au serveur
+## 2. What Solar provides to the server
 
-- `nativeLSDP: { url, resource, selector? }` (requis par `mount()`).
-  `selector` épingle une entrée dans `solar/generations` ou
-  `solar/sessions` ; les entrées non liées ne redirigent jamais le
-  renderer. Les sessions de test souscrivent à `solar/sessions` avec
-  l'ID de session API Orion réel comme sélecteur ; fermer cette entrée
-  efface le renderer.
-- Program et Preview utilisent des ressources distinctes, stables par rôle.
+- `nativeLSDP: { url, resource, selector? }` (required by `mount()`).
+  `selector` pins one entry in `solar/generations` or
+  `solar/sessions`; unlinked entries never redirect the renderer. Test
+  sessions subscribe to `solar/sessions` with the real Orion API
+  session ID as selector; closing that entry clears the renderer.
+- Program and Preview use distinct resources, stable per role.
 
-## 3. Règles de reprise
+## 3. Resume rules
 
-- Un snapshot devenu périmé pendant la préparation du rendu est relu
-  (quatre tentatives bornées, vérifications de hash intactes).
-- Une transaction d'issue incertaine n'est pas réémise sous une nouvelle
-  identité.
-- La reprise démontrée dans la qualification est dans la validité des
-  références réelles (cinq minutes) et de la readiness (une minute) ;
-  aucune autorité Blue hors ligne indéfinie n'est ajoutée.
-- Reprise `since_sequence` (gel LSDP/2.0, préparée, **dormante**) :
-  `NativeLSDPOptions.resume` (défaut `false`) fait tenter un replay
-  (`subscribe` avec `stateHash` courant + `since_sequence`) avant le
-  snapshot complet ; tout échec (`VERSION_GAP`, champ inconnu,
-  connexion perdue) retombe sur le snapshot complet. Le serveur actuel
-  rejette le champ : le flag doit rester OFF tant que le serveur
-  n'annonce pas le support. Voir
-  [ADR-003](../adr/ADR-003-lsdp-tcp-only.md).
+- A snapshot that became stale during render preparation is re-read
+  (four bounded attempts, hash checks intact).
+- A transaction of uncertain outcome is not re-emitted under a new
+  identity.
+- The resume demonstrated in the qualification is within the validity
+  of real references (five minutes) and of readiness (one minute); no
+  offline Blue authority of indefinite duration is added.
+- `since_sequence` resume (LSDP/2.0 freeze, prepared, **dormant**):
+  `NativeLSDPOptions.resume` (default `false`) attempts a replay
+  (`subscribe` with the current `stateHash` + `since_sequence`) before
+  the full snapshot; any failure (`VERSION_GAP`, unknown field, lost
+  connection) falls back to the full snapshot. The current server
+  rejects the field: the flag must stay OFF until the server announces
+  support. See [ADR-003](../adr/ADR-003-lsdp-tcp-only.md).
 
-## 4. Consommateur orion/state → scène
+## 4. `orion/state` → scene consumer
 
-- `SolarReceptionServer.startOrionSceneControl(config)` branche le
-  consommateur `orion/state` (`orion.scene-control.v1`) sur la ressource
-  `orion/state` : chaque décision `{scene_id, scene_version, stream_id}`
-  sur une lane `program` / `preview` est appliquée dans l'ordre, avec
-  idempotence (activation id / `stream_id`), retry unique sur
-  `BASE_MISMATCH`, et arrêt fail-closed sur patch refusé. Deux modes :
-  **patch** (compteur `/defaults/<counterKey>`, comportement du banc
-  2026-12-08) et **swap** (avec `SceneResolver` : chargement du LSML
-  par `scene_id` + `scene_version` depuis la bibliothèque de scènes,
-  vérification par re-lecture). Non auto-démarré : l'hôte Prism appelle
-  explicitement. Voir
-  [orion-scene-control.md](../development/orion-scene-control.md).
+- `SolarReceptionServer.startOrionSceneControl(config)` wires the
+  `orion/state` consumer (`orion.scene-control.v1`) to the `orion/state`
+  resource: each decision `{scene_id, scene_version, stream_id}` on a
+  `program` / `preview` lane is applied in order, with idempotence
+  (activation id / `stream_id`), a single retry on `BASE_MISMATCH`,
+  and fail-closed stop on a refused patch. Two modes: **patch**
+  (counter `/defaults/<counterKey>`, behaviour of the 2026-12-08
+  bench) and **swap** (with `SceneResolver`: load the LSML by
+  `scene_id` + `scene_version` from the scene library, verify by
+  re-reading). Not auto-started: the Prism host calls it explicitly.
+  See [orion-scene-control.md](../development/orion-scene-control.md).
 
-## 5. Hors contrat
+## 5. Out of contract
 
-- Le flux mTLS / delegation broker n'a pas été exercé dans la
-  qualification du 5 octobre 2026.
-- Le 404 obtenu avec le bearer opérateur sur un locator broker-only est
-  le refus attendu ; il ne prouve pas une absence d'artefacts.
-- La livraison exhaustive en rafale immédiate du tampon d'abonnement
-  natif et le temps interne d'application du serveur ne sont pas déduits
-  de la preuve cadencée (la rafale historique — 512 ACK natifs en 507 ms,
-  108 événements intermédiaires avant resynchronisation — n'est pas
-  requalifiée par le test cadencé).
-- L'authentification / TLS du serveur LSDP est hors de ce contrat : elle
-  appartient au serveur natif et à son déploiement, pas à Solar.
+- The mTLS / delegation broker flow was not exercised in the 5 October
+  2026 qualification.
+- The 404 obtained with the operator bearer on a broker-only locator
+  is the expected refusal; it does not prove an absence of artefacts.
+- The exhaustive immediate-burst delivery of the native subscription
+  buffer and the server's internal apply time are not deduced from the
+  paced proof (the historical burst — 512 native ACKs in 507 ms, 108
+  intermediate events before resynchronisation — is not re-qualified
+  by the paced test).
+- LSDP server authentication / TLS is outside this contract: it
+  belongs to the native server and its deployment, not to Solar.

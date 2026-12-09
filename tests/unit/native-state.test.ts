@@ -31,8 +31,17 @@ describe("immutable native state and incremental integrity", () => {
     const changed = NativeState.from(snapshot, hasher);
     expect(changed.stateHash).toBe(nativeTreeHash(snapshot));
     expect(changed.stateHash).not.toBe(first.stateHash);
+    // D-9 rule 5: 2^53 is exactly representable and now accepted (it
+    // hashes like 2^53); a lone surrogate is still nonportable.
+    expect(
+      NativeState.from({ ...snapshot, big: 9007199254740993 }, hasher)
+        .stateHash,
+    ).toBe(
+      NativeState.from({ ...snapshot, big: 9007199254740992 }, hasher)
+        .stateHash,
+    );
     expect(() =>
-      NativeState.from({ ...snapshot, invalid: 9007199254740992 }, hasher),
+      NativeState.from({ ...snapshot, invalid: "\ud800" }, hasher),
     ).toThrow();
     expect(first.value).not.toEqual(snapshot);
   });
@@ -207,10 +216,21 @@ describe("immutable native state and incremental integrity", () => {
     expect(before.stateHash).toBe(nativeTreeHash(before.value));
   });
 
-  it("enforces portable numbers and combined depth even when each new value is valid", () => {
+  it("enforces portable values and combined depth even when each new value is valid", () => {
     const before = NativeState.from({ outer: {} });
+    // D-9 rule 5: a big integer rounds to the nearest float64 instead of
+    // throwing (patch is immutable: the rounded value is on the returned
+    // state); a lone surrogate is still refused.
+    const rounded = before.patch([
+      { op: "add", path: "/rounded", value: JSON.parse("9007199254740993") },
+    ]);
+    expect(rounded.value).toEqual({
+      outer: {},
+      rounded: 9007199254740992,
+    });
+    expect(rounded.stateHash).toBe(nativeTreeHash(rounded.value));
     expect(() =>
-      before.patch([{ op: "add", path: "/unsafe", value: 9007199254740992 }]),
+      before.patch([{ op: "add", path: "/unsafe", value: "\ud800" }]),
     ).toThrow();
     let deep: unknown = null;
     for (let index = 0; index < 128; index++) deep = { next: deep };

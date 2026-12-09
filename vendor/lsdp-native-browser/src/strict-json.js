@@ -14,8 +14,12 @@ export function unicode(value) {
   }
 }
 export function number(value) {
+  // D-9 / LSML §3 rule 5 (gel LSDP/2.0): every JSON number is a binary64.
+  // JS numbers already round integers beyond 2^53 to the nearest float64
+  // (Number("9007199254740993").toString() === "9007199254740992"), so
+  // there is nothing to reject here. Only non-finite numbers are refused.
+  // Merge awaits Mathias's D-9 confirmation (explicit precision loss).
   if (!Number.isFinite(value)) fail("INVALID_JSON");
-  if (Number.isInteger(value) && !Number.isSafeInteger(value)) fail("UNSAFE_NUMBER");
 }
 /** Validate budgets/duplicates before the native parser constructs the value graph. */
 export function strictJSON(text) {

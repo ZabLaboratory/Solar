@@ -189,33 +189,27 @@ describe("D-9 number canonicalisation (#41, rule 5, de facto)", () => {
     "renders $input as $canonical",
     ({ input, canonical }) => {
       // Solar renders numbers with JSON.stringify, i.e. ECMAScript
-      // Number::toString — the rule 5 rendering. This pins the
-      // rendering layer only; the tree-hash layer is pinned separately
-      // below (UNSAFE_NUMBER, D-9 open).
+      // Number::toString — the rule 5 rendering. The tree-hash layer
+      // (strictJSON) now rounds the same way; see the test below.
       expect(JSON.stringify(JSON.parse(input))).toBe(canonical);
     },
   );
 
-  it("refuses non-finite numbers and folds -0; big integers are rejected (D-9 open)", () => {
+  it("refuses non-finite numbers, folds -0, and rounds big integers (D-9 rule 5)", () => {
     expect(() => validateNativeJSON({ v: Number.NaN })).toThrow();
     expect(() => validateNativeJSON({ v: Number.POSITIVE_INFINITY })).toThrow();
     expect(JSON.stringify(-0)).toBe("0");
     expect(nativeTreeHash({ v: -0 })).toBe(nativeTreeHash({ v: 0 }));
-    // D-9 NOT YET DECIDED, pinned as-is: the rendering layer rounds
-    // (13/13 cases above), but the tree-hash layer rejects integers
-    // beyond 2^53 (strictJSON UNSAFE_NUMBER) instead of rounding them.
-    // Solar is therefore NOT conformant de facto on rule 5 as a whole —
-    // same position as Vision and the native server. Do not change this
-    // without Mathias's D-9 confirmation (gel §5 point 1).
-    // Note: the values come from JSON.parse, as on the wire — a source
-    // literal `9007199254740993` cannot even be written (it parses to
-    // 2^53, itself already unsafe, which is the whole D-9 point).
-    expect(() => nativeTreeHash({ v: JSON.parse("9007199254740993") })).toThrow(
-      "UNSAFE_NUMBER",
+    // D-9 / LSML §3 rule 5 (gel LSDP/2.0): integers beyond 2^53 round to
+    // the nearest float64 instead of being rejected (strictJSON no longer
+    // throws UNSAFE_NUMBER). The values come from JSON.parse, as on the
+    // wire. Merge awaits Mathias's D-9 confirmation (explicit precision loss).
+    expect(nativeTreeHash({ v: JSON.parse("9007199254740993") })).toBe(
+      nativeTreeHash({ v: 9007199254740992 }),
     );
-    expect(() =>
-      nativeTreeHash({ v: JSON.parse("1234567890123456789") }),
-    ).toThrow("UNSAFE_NUMBER");
+    expect(nativeTreeHash({ v: JSON.parse("1234567890123456789") })).toBe(
+      nativeTreeHash({ v: 1234567890123456800 }),
+    );
     expect(nativeTreeHash({ v: 1e-7 })).not.toBe(nativeTreeHash({ v: 1e-6 }));
   });
 });

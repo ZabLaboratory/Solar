@@ -35,6 +35,12 @@ export function requireLSML(value: unknown): LSMLDocument {
   return document;
 }
 
+// D-7 (gel LSDP/2.0): `__lit.*` is reserved, seeded only via
+// `bundle.defaults`. This patcher only ever forwards values already present
+// in the incoming bundle's `defaults` (the seeder, `patch[key] =
+// next.defaults?.[key]`); it can never invent or take an adapter-supplied
+// `__lit.*` value — an operation carrying a foreign value is ignored in
+// favour of the seeder value. Merge awaits Mathias's D-7 confirmation.
 export function defaultsPatch(
   operations: Operation[],
   next: LSMLDocument,
@@ -56,11 +62,7 @@ export function defaultsPatch(
     if (
       key.startsWith("__cam.") ||
       key.startsWith("__animation.") ||
-      key === "__audio.mix" ||
-      // D-7 (gel LSDP/2.0): `__lit.*` is reserved, seeded only via
-      // `bundle.defaults`; runtimes are read-only — never patch it.
-      key === "__lit" ||
-      key.startsWith("__lit.")
+      key === "__audio.mix"
     )
       continue;
     patch[key] = next.defaults?.[key];

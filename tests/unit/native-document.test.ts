@@ -40,7 +40,6 @@ describe("native Merkle hash compatibility", () => {
       { x: undefined },
       { x: NaN },
       { x: Infinity },
-      { x: 9007199254740992 },
       { x: "\ud800" },
       { x: 1n },
       { x: () => 1 },
@@ -61,8 +60,13 @@ describe("native Merkle hash compatibility", () => {
       nativeTreeHash({ a: 3, z: 1, é: true }),
     );
   });
-  it("rejects nonportable numbers before hashing", () => {
-    expect(() => nativeTreeHash({ unsafe: 9007199254740992 })).toThrow();
+  it("rounds big integers to the nearest float64 before hashing (D-9 rule 5)", () => {
+    expect(nativeTreeHash({ v: 9007199254740993 })).toBe(
+      nativeTreeHash({ v: 9007199254740992 }),
+    );
+    expect(nativeTreeHash({ v: 1234567890123456789 })).toBe(
+      nativeTreeHash({ v: 1234567890123456800 }),
+    );
   });
 });
 
@@ -681,5 +685,114 @@ describe("native LSML mutation and runtime package", () => {
     expect(visionImageValue("", {})).toBe(variant.defaults[alias]);
     expect(visionImageValue("unknown.png", {})).toBe("unknown.png");
     expect(source.defaults.logo).toBe("");
+  });
+});
+
+describe("LSDP/2.0 gel: D-6 exclusivity, D-7 reserved __lit.*", () => {
+  const originFor = (scene: unknown): SceneSourceDelivery => ({
+    sceneId: document.scene_id,
+    sceneVersion: version,
+    sourceDigest: version,
+    revision: 1,
+    data: strToU8(JSON.stringify(scene)),
+    format: "lsml",
+    assets: new Map(),
+    blueManifest: nativeManifest(document.scene_id, version),
+  });
+
+  it("D-6: rejects an image node carrying both src and bind.src", async () => {
+    const scene = {
+      ...document,
+      layout: {
+        kind: "stack",
+        children: [
+          {
+            kind: "image",
+            id: "hero",
+            src: "https://assets.example.com/hero.png",
+            bind: { src: "__lit.image.hero" },
+          },
+        ],
+      },
+      defaults: { "__lit.image.hero": "https://assets.example.com/hero.png" },
+    };
+    await expect(
+      new NativeSceneAssets(originFor(scene)).renderPackage(scene),
+    ).rejects.toThrow(/D-6.*hero.*src\/bind\.src/);
+  });
+
+  it("D-6: rejects a text node carrying both value and bind.value", async () => {
+    const scene = {
+      ...document,
+      layout: {
+        kind: "stack",
+        children: [
+          {
+            kind: "text",
+            id: "title",
+            value: "static",
+            bind: { value: "__lit.text.title" },
+          },
+        ],
+      },
+      defaults: { "__lit.text.title": "seeded" },
+    };
+    await expect(
+      new NativeSceneAssets(originFor(scene)).renderPackage(scene),
+    ).rejects.toThrow(/D-6.*title.*value\/bind\.value/);
+  });
+
+  it("D-6: one side alone still packages (bind.src without static src)", async () => {
+    const scene = {
+      ...document,
+      assets: { allowedHosts: ["assets.example.com"] },
+      layout: {
+        kind: "stack",
+        children: [{ kind: "image", bind: { src: "__lit.image.hero" } }],
+      },
+      defaults: { "__lit.image.hero": "https://assets.example.com/hero.png" },
+    };
+    const image = new Uint8Array([1, 2, 3]);
+    const fetchImage = vi.fn(
+      async () =>
+        new Response(image, { headers: { "content-type": "image/png" } }),
+    );
+    const rendered = await new NativeSceneAssets(
+      originFor(scene),
+      fetchImage as typeof fetch,
+    ).renderPackage(scene);
+    const variant = JSON.parse(strFromU8(unzipSync(rendered.data)["scene.lsml"]!));
+    expect(variant.layout.children[0].bind.src).toMatch(/^__solar\.image\.\d+$/);
+    expect(fetchImage).toHaveBeenCalledOnce();
+  });
+
+  it("D-7: never writes a __lit.* leaf (seeder provenance only, aliases are __solar.*)", async () => {
+    const scene = {
+      ...document,
+      layout: {
+        kind: "stack",
+        children: [{ kind: "text", bind: { value: "__lit.text.title" } }],
+      },
+      defaults: { "__lit.text.title": "seeded" },
+    };
+    const rendered = await new NativeSceneAssets(originFor(scene)).renderPackage(scene);
+    const variant = JSON.parse(strFromU8(unzipSync(rendered.data)["scene.lsml"]!));
+    // The seeded literal is read, never rewritten: no new __lit.* key.
+    expect(Object.keys(variant.defaults).filter((k: string) => k.startsWith("__lit."))).toEqual([
+      "__lit.text.title",
+    ]);
+    expect(variant.defaults["__lit.text.title"]).toBe("seeded");
+    // The bind now points at a Solar-owned alias, not at the literal.
+    expect(variant.layout.children[0].bind.value).toMatch(/^__solar\.text\.\d+$/);
+    // D-7 provenance: a patch operation targeting a __lit.* leaf can only
+    // forward the value already present in the incoming bundle's defaults
+    // (the seeder) — an adapter-supplied foreign value never reaches the wire.
+    const next = { ...scene, defaults: { "__lit.text.title": "seeded" } };
+    expect(
+      defaultsPatch(
+        [{ op: "replace", path: "/defaults/__lit.text.title", value: "hijacked" }],
+        next as never,
+      ),
+    ).toEqual({ "__lit.text.title": "seeded" });
   });
 });
