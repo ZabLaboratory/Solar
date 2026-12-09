@@ -13,7 +13,6 @@ import { fileURLToPath } from "node:url";
 import { BrowserLSDP } from "../../vendor/lsdp-native-browser/src/browser.js";
 import { nativeTreeHash, validateNativeJSON } from "../internal/native-tree";
 import { requireLSML } from "../scenes/native-document";
-import type { TrustStore } from "../scenes/signed-capsule";
 import {
   OrionSceneControl,
   emptyOrionSceneJournal,
@@ -30,19 +29,17 @@ import { NativeState } from "../internal/native-state";
 import { ActiveSnapshotHash } from "./active-snapshot-hash";
 import { activeCaptureTranslationGuard } from "../scenes/capture-translation-guard";
 
+export const NATIVE_WIRE = "LSDP-TCP/2.0-draft2";
 /**
- * LSDP/2.0 frozen HELLO wire name (D-15, chantier 2/7, 2026-12-09) :
- * valeur unique **`lsdp.v2`** — le champ HELLO `wire` du binding TCP
- * et le nom du binding sont la même chaîne. La valeur `lsdp/2.0-tcp`
- * de la ligne 139 du §3 de la spec était un erratum (une occurrence,
- * corrigée côté `lumencast-protocol`, branche
- * `Anaïs-Recherche-lsdp-2-wire-d15`) ; D-15, D-1, l'ADR 0001 Accepted,
- * le tableau §2 et le titre du §3 disent tous `lsdp.v2`.
- * Le binaire packagé doit annoncer `lsdp.v2` (`packagedNativeBinary`
- * vérifie `manifest.wire`) : Solar et le binaire basculent ensemble
- * dans la fenêtre coordonnée D-15 — voir ADR-003.
+ * LSDP/2.0 frozen HELLO wire name (spec §3, D-15). NOT sent yet: the
+ * deployed `lsdpd` still advertises draft2, and the frozen WS binding
+ * (`lsdp.v2-ws`, text JSON, spec §4) is a different framing from the
+ * binary framing this client speaks. The client already *accepts* this
+ * name in the server HELLO (see `vendor/lsdp-native-browser`); switching
+ * what Solar sends, and the packaged binary manifest, is a coordinated
+ * cutover with the server and Orion — see ADR-003.
  */
-export const NATIVE_WIRE = "lsdp.v2";
+export const NATIVE_WIRE_V2 = "lsdp/2.0-tcp";
 export interface ReceptionResource {
   type: "solar.lsml/1" | "orion.state/1" | "solar.native-composition/1";
   /** null means no scene has been selected. It is not a renderable fixture. */
@@ -75,13 +72,6 @@ export interface OrionSceneControlConfig {
    * otherwise every decision is unresolvable and the scene stays put.
    */
   sceneLibrary?: SceneSourceLibrary;
-  /**
-   * Signed-capsule trust store (`lsdp-trust-roots/1`) for the antenna
-   * path. When set, scene resolution from the library requires a valid
-   * detached capsule; without it, the legacy behaviour applies (no
-   * capsule check). Never enable `allowUnsignedLegacy` on this path.
-   */
-  capsuleTrustStore?: TrustStore;
   journal?: OrionSceneJournal;
   onJournal?: (journal: OrionSceneJournal) => void;
   onEvent?: (event: Record<string, unknown>) => void;
@@ -797,9 +787,7 @@ export class SolarReceptionServer {
       resolveScene:
         config.resolveScene ??
         (config.sceneLibrary
-          ? sceneLibraryResolver(config.sceneLibrary, {
-              capsuleTrustStore: config.capsuleTrustStore,
-            })
+          ? sceneLibraryResolver(config.sceneLibrary)
           : undefined),
       journal,
       onJournal: config.onJournal,
