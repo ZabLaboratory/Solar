@@ -4,8 +4,12 @@
     "reason": "Generated dependency lockfile; preserve resolver output and integrity hashes verbatim."
   },
   "src/engine/native-lsdp-runtime.ts": {
-    "max_lines": 1024,
-    "reason": "This existing LSDP event owner retains the accepted snapshot, patch and committed-frame boundaries. Composition planning, queued publication, source selection, metrics and errors are extracted; the remaining composition calls are the exact points that bind those actions to the current document. Moving them would introduce a second apply/publish coordinator. Revisit if the runtime lifecycle is split."
+    "max_lines": 1040,
+    "reason": "This existing LSDP event owner retains the accepted snapshot, patch and committed-frame boundaries. Composition planning, queued publication, source selection, metrics and errors are extracted; the remaining composition calls are the exact points that bind those actions to the current document. Moving them would introduce a second apply/publish coordinator. The LSDP/2.0 resume wiring (since_sequence pass-through and resync sequence reset) lives at those same binding points. Revisit if the runtime lifecycle is split."
+  },
+  "src/server/native-server.ts": {
+    "max_lines": 1101,
+    "reason": "The reception server owns the connection, recovery and status lifecycle; the orion/state scene-control wiring (start/stop/restart, recovery-listener registration, status flag) is bound to that lifecycle — a restart must share the live connection, the recovery listeners and the journal. Extracting it would create a second start/stop coordinator shadowing the server. Revisit if the scene-control lifecycle is split from the server."
   },
   "scripts/proof/qualify-repeat-runtime.mjs": {
     "max_lines": 1500,
