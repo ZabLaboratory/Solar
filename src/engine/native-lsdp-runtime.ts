@@ -45,6 +45,8 @@ import { createCaptureResolver } from "../sources/capture";
 import { createPeerSources } from "../sources/peers";
 import { readReservedPeerLeaves } from "../peer-viewer/injection";
 import type { MountOptions, SolarToken } from "../types";
+import { SceneHintsEmitter } from "./scene-hints-emitter";
+import { isSceneCut, resolveChangedRects } from "./scene-hints-resolver";
 import { CaptureStreamPool, LiveMediaController } from "./live-media";
 import { VisionSound } from "./sound/controller";
 import { renderSound } from "./sound/offline";
@@ -71,6 +73,36 @@ interface Change {
     level: string;
     stateHash?: string;
   };
+}
+
+/**
+ * Émetteur de hints Pulsar, opt-in par `MountOptions.sceneHints` (hôte
+ * Program seulement). Toute erreur de construction désactive l'émetteur
+ * sans jamais faire échouer le montage : Solar se comporte alors
+ * exactement comme sans `sceneHints`.
+ */
+function createSceneHintsEmitter(
+  options: MountOptions,
+): SceneHintsEmitter | null {
+  const config = options.sceneHints;
+  if (!config?.pulsarWebSocketUrl) return null;
+  const report = (error: unknown): void =>
+    options.onError?.({
+      code: "SCENE_HINTS_FAILED",
+      message: `Scene hints: ${error instanceof Error ? error.message : String(error)}`,
+      recoverable: true,
+    });
+  try {
+    return new SceneHintsEmitter({
+      url: config.pulsarWebSocketUrl,
+      password: config.pulsarWebSocketPassword,
+      heartbeatMs: config.heartbeatMs,
+      onError: report,
+    });
+  } catch (error) {
+    report(error);
+    return null;
+  }
 }
 
 /** Native binary transport → authoritative in-memory LSML → the same Vision presenter. */
@@ -155,6 +187,7 @@ export class NativeLsdpRuntime {
   private readonly resolveCaptureDevice: ReturnType<
     typeof createCaptureResolver
   >;
+  private readonly sceneHintsEmitter: SceneHintsEmitter | null;
 
   constructor(private readonly options: MountOptions) {
     this.supervision = new NativeRenderSupervision(options);
@@ -202,11 +235,13 @@ export class NativeLsdpRuntime {
     );
     this.peers = createPeerSources(options, createPeerViewerFromInjection);
     this.resolveCaptureDevice = createCaptureResolver(options);
+    this.sceneHintsEmitter = createSceneHintsEmitter(options);
   }
 
   start(): void {
     if (this.active) return;
     this.active = true;
+    this.sceneHintsEmitter?.start();
     void this.connect();
   }
 
@@ -217,6 +252,7 @@ export class NativeLsdpRuntime {
     this.sound.dispose();
     this.reconnectTimer.clear();
     this.closePeer();
+    this.sceneHintsEmitter?.stop();
     if (this.presentation) {
       if (this.presentation.scene !== this.current?.scene)
         this.presentation.scene.dispose();
@@ -599,10 +635,18 @@ export class NativeLsdpRuntime {
       !next?.["x-solar-transition"] &&
       !this.presentation
     ) {
+      const previousDocument = this.document;
       this.document = next;
       this.nativeState = state;
       this.hash = hash;
       this.sequence = event.sequence;
+      this.emitSceneHint(
+        event.sequence,
+        selectedOperations,
+        next,
+        previousDocument,
+        false,
+      );
       const detail = {
         transactionId: mutation.id,
         target: resource,
@@ -684,6 +728,7 @@ export class NativeLsdpRuntime {
       );
     }
     check();
+    const previousDocument = this.document;
     this.document = next;
     this.presented.record(next, hash, this.current?.scene ?? null);
     this.supervision.recover(hash);
@@ -695,6 +740,14 @@ export class NativeLsdpRuntime {
     this.hash = hash;
     this.sequence = event.sequence;
     if (next && changed) this.reserved(next);
+    if (changed)
+      this.emitSceneHint(
+        event.sequence,
+        selectedOperations,
+        next,
+        previousDocument,
+        isSceneCut(rendering),
+      );
     // This ACK follows Vision submission; the writer's ACK alone proves no render.
     const detail = {
       transactionId: mutation.id,
@@ -987,6 +1040,39 @@ export class NativeLsdpRuntime {
     this.peers.onReservedLeaves?.(
       readReservedPeerLeaves(document.defaults ?? {}),
     );
+  }
+
+  /**
+   * Émet un hint Pulsar pour un changement LSDP accepté. Fail-open :
+   * sans émetteur, sans viewport ou sans rect résolu, rien n'est envoyé
+   * et le runtime continue exactement comme sans `sceneHints`. Le viewport
+   * vient de la projection de composition quand elle existe, sinon de
+   * `nativeComposition` (hôte physique).
+   */
+  private emitSceneHint(
+    sequence: number,
+    operations: Operation[],
+    document: LSMLDocument | null,
+    previousDocument: LSMLDocument | null,
+    cut: boolean,
+  ): void {
+    const emitter = this.sceneHintsEmitter;
+    if (!emitter) return;
+    const projection = this.composition.currentProjection;
+    const viewport =
+      projection?.viewport ?? this.options.nativeComposition ?? null;
+    if (!viewport) return;
+    emitter.emitChange({
+      frameId: sequence,
+      viewport,
+      changed: resolveChangedRects(
+        operations,
+        projection,
+        document,
+        previousDocument,
+      ),
+      cut,
+    });
   }
   private async updatePlayback(document: LSMLDocument): Promise<void> {
     try {
