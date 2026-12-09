@@ -108,6 +108,7 @@ describe("buildSceneHint", () => {
       viewport,
       changed: [
         { x: 0, y: 0, width: 10, height: 100 }, // trop étroit
+        { x: 200, y: 0, width: 100, height: 10 }, // trop court
         { x: 0, y: 0, width: 100, height: 100, priority: Number.NaN },
         { x: 100, y: 100, width: 200, height: 200, priority: 0.9 },
         { x: 400, y: 400, width: 200, height: 200, priority: -0.8 },
@@ -189,7 +190,8 @@ describe("SceneHintsEmitter", () => {
       "SCENE_HINTS_URL_REQUIRED",
     );
     expect(
-      () => new SceneHintsEmitter({ url: "ws://127.0.0.1:4455", heartbeatMs: 0 }),
+      () =>
+        new SceneHintsEmitter({ url: "ws://127.0.0.1:4455", heartbeatMs: 0 }),
     ).toThrow("SCENE_HINTS_HEARTBEAT_INVALID");
   });
 
@@ -279,7 +281,9 @@ describe("SceneHintsEmitter", () => {
       }),
     );
     await vi.waitFor(() => expect(errors).toHaveLength(1));
-    expect(String(errors[0])).toContain("SCENE_HINTS_AUTH_REQUIRED_NO_PASSWORD");
+    expect(String(errors[0])).toContain(
+      "SCENE_HINTS_AUTH_REQUIRED_NO_PASSWORD",
+    );
     emitter.stop();
   });
 
@@ -366,20 +370,26 @@ describe("SceneHintsEmitter", () => {
     });
     emitter.emitChange(change(10));
     expect(
-      (transport.lastSent().d as Record<string, unknown>)
-        .requestData as Record<string, unknown>,
+      (transport.lastSent().d as Record<string, unknown>).requestData as Record<
+        string,
+        unknown
+      >,
     ).toMatchObject({ frame_id: 10 });
     // La séquence LSDP repart de zéro après resync : l'émetteur avance
     // quand même (11), sinon Pulsar rejetterait chaque hint.
     emitter.emitChange(change(3));
     expect(
-      (transport.lastSent().d as Record<string, unknown>)
-        .requestData as Record<string, unknown>,
+      (transport.lastSent().d as Record<string, unknown>).requestData as Record<
+        string,
+        unknown
+      >,
     ).toMatchObject({ frame_id: 11 });
     emitter.emitChange(change(20));
     expect(
-      (transport.lastSent().d as Record<string, unknown>)
-        .requestData as Record<string, unknown>,
+      (transport.lastSent().d as Record<string, unknown>).requestData as Record<
+        string,
+        unknown
+      >,
     ).toMatchObject({ frame_id: 20 });
     emitter.stop();
   });
@@ -482,6 +492,195 @@ describe("SceneHintsEmitter", () => {
     ).not.toThrow();
     emitter.stop();
   });
+
+  it("utilise les défauts constructeur et absorbe les erreurs sans onError", () => {
+    const transport = new FakeTransport();
+    transport.connect = vi.fn(() => {
+      throw new Error("CONNECT_FAIL");
+    });
+    // Ni mot de passe, ni heartbeat, ni onError : les défauts
+    // s'appliquent ("" / 250 ms / noop) et l'erreur de connexion est
+    // absorbée par le onError par défaut.
+    const emitter = new SceneHintsEmitter({
+      url: "ws://127.0.0.1:4455",
+      transport,
+    });
+    expect(() => emitter.start()).not.toThrow();
+    expect(emitter.connected).toBe(false);
+    emitter.stop();
+  });
+
+  it("ré-émet le hint vivant à chaque battement", () => {
+    vi.useFakeTimers();
+    try {
+      const transport = new FakeTransport();
+      const emitter = new SceneHintsEmitter({
+        url: "ws://127.0.0.1:4455",
+        transport,
+        heartbeatMs: 10,
+      });
+      emitter.start();
+      transport.open();
+      transport.receive(JSON.stringify({ op: 0, d: {} }));
+      transport.receive(JSON.stringify({ op: 2, d: {} }));
+      emitter.emitChange({ frameId: 1, viewport, changed: [], cut: false });
+      const vendorRequests = () =>
+        transport.sent.filter(
+          (text) => (JSON.parse(text) as { op?: number }).op === 9,
+        );
+      expect(vendorRequests()).toHaveLength(1);
+      vi.advanceTimersByTime(25);
+      expect(vendorRequests()).toHaveLength(3);
+      emitter.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("n'émet rien quand le hint construit est null", () => {
+    const transport = new FakeTransport();
+    const emitter = new SceneHintsEmitter({
+      url: "ws://127.0.0.1:4455",
+      transport,
+      heartbeatMs: 60000,
+    });
+    emitter.start();
+    transport.open();
+    transport.receive(JSON.stringify({ op: 0, d: {} }));
+    transport.receive(JSON.stringify({ op: 2, d: {} }));
+    const vendorRequests = () =>
+      transport.sent.filter(
+        (text) => (JSON.parse(text) as { op?: number }).op === 9,
+      );
+    // Tous les rects abandonnés + pas de fond : buildSceneHint → null.
+    emitter.emitChange({
+      frameId: 5,
+      viewport,
+      changed: [{ x: 0, y: 0, width: 100, height: 10 }],
+      cut: false,
+      includeBackground: false,
+    });
+    expect(emitter.currentHintForTest()).toBeNull();
+    expect(vendorRequests()).toHaveLength(0);
+    // Le frame_id suivant repart normalement.
+    emitter.emitChange({ frameId: 6, viewport, changed: [], cut: false });
+    expect(vendorRequests()).toHaveLength(1);
+    emitter.stop();
+  });
+
+  it("rapporte sans lever quand la construction du hint lève", () => {
+    const errors: unknown[] = [];
+    const transport = new FakeTransport();
+    const emitter = new SceneHintsEmitter({
+      url: "ws://127.0.0.1:4455",
+      transport,
+      onError: (error) => errors.push(error),
+      heartbeatMs: 60000,
+    });
+    emitter.start();
+    transport.open();
+    transport.receive(JSON.stringify({ op: 0, d: {} }));
+    transport.receive(JSON.stringify({ op: 2, d: {} }));
+    expect(() =>
+      emitter.emitChange({
+        frameId: 1,
+        viewport,
+        changed: null as unknown as never[],
+        cut: false,
+      }),
+    ).not.toThrow();
+    expect(errors).toHaveLength(1);
+    expect(
+      transport.sent.filter(
+        (text) => (JSON.parse(text) as { op?: number }).op === 9,
+      ),
+    ).toHaveLength(0);
+    emitter.stop();
+  });
+
+  it("ignore un open tardif après stop", () => {
+    const transport = new FakeTransport();
+    const emitter = new SceneHintsEmitter({
+      url: "ws://127.0.0.1:4455",
+      transport,
+      heartbeatMs: 60000,
+    });
+    emitter.start();
+    emitter.stop();
+    transport.open();
+    expect(emitter.connected).toBe(false);
+    expect(() =>
+      emitter.emitChange({ frameId: 1, viewport, changed: [], cut: false }),
+    ).not.toThrow();
+    expect(transport.sent).toHaveLength(0);
+  });
+
+  it("ignore un close déjà fermé", () => {
+    const transport = new FakeTransport();
+    const emitter = new SceneHintsEmitter({
+      url: "ws://127.0.0.1:4455",
+      transport,
+      heartbeatMs: 60000,
+    });
+    emitter.start();
+    transport.open();
+    transport.receive(JSON.stringify({ op: 0, d: {} }));
+    transport.receive(JSON.stringify({ op: 2, d: {} }));
+    expect(emitter.connected).toBe(true);
+    emitter.stop();
+    transport.onClose?.();
+    expect(emitter.connected).toBe(false);
+  });
+
+  it("rapporte sans lever quand l'envoi lève", () => {
+    const errors: unknown[] = [];
+    const transport = new FakeTransport();
+    const emitter = new SceneHintsEmitter({
+      url: "ws://127.0.0.1:4455",
+      transport,
+      onError: (error) => errors.push(error),
+      heartbeatMs: 60000,
+    });
+    emitter.start();
+    transport.open();
+    transport.receive(JSON.stringify({ op: 0, d: {} }));
+    transport.receive(JSON.stringify({ op: 2, d: {} }));
+    transport.send = () => {
+      throw new Error("SEND_FAIL");
+    };
+    expect(() =>
+      emitter.emitChange({ frameId: 1, viewport, changed: [], cut: false }),
+    ).not.toThrow();
+    expect(errors).toHaveLength(1);
+    expect(String(errors[0])).toContain("SEND_FAIL");
+    emitter.stop();
+  });
+
+  it("ignore les op inconnues et signale un refus sans code ni commentaire", async () => {
+    const errors: unknown[] = [];
+    const transport = new FakeTransport();
+    const emitter = new SceneHintsEmitter({
+      url: "ws://127.0.0.1:4455",
+      transport,
+      onError: (error) => errors.push(error),
+      heartbeatMs: 60000,
+    });
+    emitter.start();
+    transport.open();
+    transport.receive(JSON.stringify({ op: 0, d: {} }));
+    transport.receive(JSON.stringify({ op: 2, d: {} }));
+    expect(() =>
+      transport.receive(JSON.stringify({ op: 7, d: {} })),
+    ).not.toThrow();
+    expect(errors).toHaveLength(0);
+    emitter.emitChange({ frameId: 1, viewport, changed: [], cut: false });
+    transport.receive(
+      JSON.stringify({ op: 10, d: { requestStatus: { result: false } } }),
+    );
+    await vi.waitFor(() => expect(errors).toHaveLength(1));
+    expect(String(errors[0])).toContain("SCENE_HINTS_REJECTED code=?");
+    emitter.stop();
+  });
 });
 
 describe("webCryptoSha256Base64", () => {
@@ -493,7 +692,10 @@ describe("webCryptoSha256Base64", () => {
 
   it("échoue proprement sans WebCrypto", async () => {
     const cryptoBefore = globalThis.crypto;
-    Object.defineProperty(globalThis, "crypto", { value: {}, configurable: true });
+    Object.defineProperty(globalThis, "crypto", {
+      value: {},
+      configurable: true,
+    });
     await expect(webCryptoSha256Base64("abc")).rejects.toThrow(
       "SCENE_HINTS_NO_WEBCRYPTO",
     );
