@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 const expected = {
   "src/browser.js":
-    "b9c61d66f4ac80d1ed70c2f894aa8de91056548274e2f35b963e964297eca85f",
+    "9cf6448ea01cd93b7907baea6d77b2d45d0e7ddd8f9d9048100071ad1b0e5ec7",
   "src/error.js":
     "53bd68fb8bd16b83cdfa573a5335153c5573609c14e4d46dfb81212cd833c7d1",
   "src/strict-json.js":
