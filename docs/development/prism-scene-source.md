@@ -121,4 +121,9 @@ invalide, mismatch d'identité, registre nominal / invalide / non-JSON
 / 500 / panne / timeout. `tests/unit/orion-scene-control.test.ts`
 (+1 test) : consommateur avec résolveur Prism — décision pendant la
 panne Prism (scène maintenue, consommateur vivant), puis swap normal
-après rétablissement.
+après rétablissement. `tests/unit/prism-integration-local.test.ts`
+(3 tests, Bastion B8) : le même adaptateur contre un mock Prism réel
+en HTTP loopback — registre validé + bundle résolu par `fetch`
+réel, cycle lancement → Program / Preview → mutation live → panne
+Prism → reprise → arrêt → reprise à froid (journal persisté puis
+journal perdu), et refus de démarrage registre indisponible.

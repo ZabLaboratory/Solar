@@ -1,7 +1,7 @@
 # Bastion B1–B8 — preuves et décisions (SEC-P0-10)
 
-> **Date :** 2026-12-10 après-midi CET · **Branche :** `Anaïs-Recherche-bastion-b1-b8`
-> (base main `33a9ecc5`, merge SEC-P0-9) · **Statut :** branche de recherche,
+> **Date :** 2026-12-10 soir CET · **Branche :** `Anaïs-Recherche-bastion-b4-b8`
+> (base main `87a83e68`) · **Statut :** branche de recherche,
 > aucun merge, rien en prod, zéro CI Lumencast.
 >
 > La clearance reste une **décision externe (Bastion)**. Ce document ne
@@ -68,23 +68,67 @@ depuis le merge `lsdp/2.0-tcp` — à corriger à la prochaine release.
 construit (absent de ce checkout source) ; il tourne dans `release.yml`
 à chaque tag (voir § Décision 2).
 
-## B4 — Flux mTLS / delegation broker exercé : MANQUANT (non exerçable d'ici)
+## B4 — Flux mTLS / delegation broker exercé : PARTIEL (logique cliente prouvée en local contre un mock fidèle ; flux réel toujours manquant)
 
-Confirmé par le code et la doc, pas seulement par le rapport :
-`docs/contracts/lsdp-native-contract.md` (ligne 68) et
-`docs/development/maturity.md` (ligne 171) disent le flux non exercé ;
-`scripts/prove-authenticated-canvas.mjs` (ligne 83) marque la récupération
-broker `NOT_TESTED_REQUIRES_MTLS_DELEGATION` ; le runbook
-`prism-integration.md` §1 étape 4 / §2 l'exige avec expiration /
-renouvellement des références (5 minutes) observés.
+**Audit statique (2026-12-10, lecture du code par API GitHub) :**
 
-**Procédure exacte pour le fermer (quand Prism + broker existent) :**
-acquisition distante d'une source Canvas via le flux broker autorisé,
-référence expirée puis renouvelée (fenêtre 5 min) observée de bout en
-bout, preuve consignée sous `evidence/` avec date et hashes.
-**Bloqué par :** pas d'intégration Prism, pas de broker déployé
-accessible, pas d'identité workload dans cette VM. Rien n'a été simulé
-pour faire semblant.
+- **Prism n'a aucune implémentation broker / mTLS / delegation.**
+  Recherche de code : 0 hit `broker`, `mtls`, `delegation`,
+  `scene-registry` dans l'arbre Prism (7 780 fichiers) comme dans
+  ZabGate et ZabCanvas ; les endpoints décision-A
+  (`GET /scene-registry`, `GET /scenes/{id}`) restent à servir côté
+  Prism (contrat `docs/development/prism-scene-source.md`).
+- **Le broker existe côté ZabGate** : le module `workload` de ZabGate
+  (routes `mint` / `admit-inline` / `canvas` / `reconcile`,
+  `workload_mtls_proxy.py`, `jws.py`) + runbook
+  `workload-delegation.md` (ZabGate, ADR-BLUE-012 R6) + fixture
+  `workload_contract_v1.json` (ZabGate). **Côté Orion** :
+  `internal/attestation/verify.go`
+  (`zabcanvas.resolved-scene-ref.v1`, profil strict §6.2) + runbook
+  `orion-workload-identity.md` (SAN
+  `spiffe://zab/workload/orion/production/orion-1`, sidecar
+  `zabgate-workload.internal:4402`, certificats 600 s, rotation
+  toutes les 2 min, hot-reload #399 option B).
+- **Pourquoi le flux réel est inexerçable d'ici** : sidecar
+  `zab-internal` uniquement, sans port hôte, non exposé par Caddy ;
+  certificats workload montés depuis le VPS seulement
+  (`/etc/zab/workload-orion`) ; Prism n'a pas de code appelant ;
+  l'exercice réel consommerait des tickets et ferait un vrai GET
+  Canvas (opération avec état, jeton opérateur requis).
+
+**Rejeu local livré ici (mock fidèle au contrat, loopback, matériel
+de test uniquement) :**
+
+- `scripts/mock-workload-broker.mjs` : terminaison mTLS (CA dédiée,
+  SAN exact, EKU clientAuth, empreinte SHA-256, deny-list de
+  révocation, en-tête `X-Workload-SAN` spoofée ignorée, aucun listener
+  plaintext), `mint` (vérification stricte de la ref Canvas +
+  délégation Gate ES256 `zabgate-auth-context+jws`, TTL 300 s),
+  `canvas` (réserve atomique, exactement un GET confiné, use-once),
+  `reconcile` (lecture seule).
+- `scripts/verify-resolved-scene-ref.mjs` : miroir strict de Orion
+  `verify.go` (en-tête exacte `{alg, kid, typ}`, Ed25519 contre trust
+  map, champs requis, issuer / audience, confinement du locator,
+  expiry / readiness, autorisation scope).
+- `scripts/prove-broker-delegation-local.mjs`
+  (`npm run prove:bastion-b4`) : **10/10 PASS**, verdict
+  `PASS_BROKER_DELEGATION_LOCAL`, preuve
+  `evidence/bastion-b4-local-2026-12-10T18-07-50-390Z.json` —
+  mint nominal 300 s, vérification cliente de la ref, un seul GET
+  avec digest == ref, replay 409, reconcile sans GET supplémentaire,
+  expiration puis renouvellement observés, refs altérée / expirée /
+  traversal refusées, SAN erroné / EKU absente / sans certificat /
+  plaintext rejetés, en-tête spoofée ignorée, certificat révoqué
+  refusé.
+- Tests vitest : `verify-resolved-scene-ref` **12/12**,
+  `broker-delegation-local` **7/7**.
+- **Ce que le mock ne prouve pas :** le vrai sidecar ZabGate, la
+  vraie CA workload ZabAuth, la rotation 600 s, le vrai ZabCanvas,
+  Prism comme appelant. Le verdict local ne couvre que la logique
+  cliente ; il ne ferme pas B4.
+
+**Reste pour fermer B4 :** l'exercice réel (VPS + Prism) — procédure
+exacte en § Procédures restantes ci-dessous.
 
 ## B5 — Route source Canvas déployée répondant : PARTIEL FORT (route prouvée vivante, preuve authentifiée manquante)
 
@@ -126,7 +170,7 @@ classe de scène (fixtures versionnées par classe, comparaison à
 quatre voies), scanout mesuré. Exige le PC Windows (vrai GPU) —
 rien de plus ne peut être prouvé dans cette VM.
 
-## B8 — Runbook incident relu et rejoué une fois en conditions d'intégration Prism : PARTIEL (relu + répété en local, pas en conditions Prism)
+## B8 — Runbook incident relu et rejoué une fois en conditions d'intégration Prism : PARTIEL FORT (rejeu local complet contre mock Prism ; rejeu Prism installé manquant)
 
 **Relu :** `docs/runbooks/incident-render.md` (statut 2026-12-08,
 `@zablab/solar` v3.0.1, qualification locale + intégration Prism,
@@ -134,27 +178,54 @@ pas de procédure on-air — il n'y en a pas encore) et
 `docs/runbooks/prism-integration.md` (plan d'intégration, aucune
 étape revendiquée faite). Aucune incohérence relevée à la relecture ;
 la mention « route source Canvas 404 » du runbook incident est
-désormais périmée (voir B5 : la route répond) — à mettre à jour au
-merge, pas dans cette branche.
+désormais périmée (voir B5 : la route répond) — corrigée dans cette
+branche (`prism-integration.md` §0, `maturity.md`,
+`security.md` : mention levée, preuve live B5 du 2026-12-10 citée).
+La ligne « Route source Canvas 404 » de `incident-render.md` §2
+reste valable comme procédure de symptôme (si un 404 survient,
+vérifier le déploiement ; un 404 broker-only reste le refus attendu).
 
-**Répété en local 2026-12-10 15:44 CET** (2 chemins du runbook,
-conditions locales simulées — **pas** des conditions d'intégration
-Prism, qui n'existent pas encore) :
+**Re-probé en live 2026-12-10 17:52 UTC** (`https://zabgate.cyell.dev`,
+anonyme, `curl`) : `/canvas/api/v1/` → 401 `AUTH_REQUIRED`,
+`/canvas/api/v1/scenes` → 401, `/canvas/api/v1/scene-assets` → 401,
+`/canvas/api/v1/scene-assets/000…0/bytes` → 404
+`RESOURCE_NOT_FOUND` (`zabcanvas.http`). Route vivante, confirmée.
+
+**Répété en local 2026-12-10 (2 chemins du runbook, conditions
+locales simulées — pas des conditions d'intégration Prism) :**
 
 1. **Hash mismatch → scène non présentée (runbook §2, fail-closed).**
-   Copie de `public/vision/ui/mainpresenter.mjs`, 1 octet ajouté :
-   SHA-256 recalculé `a2290cad…` ≠ pin `8d22a413…` → **REFUSÉ**,
-   scène non présentée, incident à consigner. Chemin conforme.
+   Rejoué sur main `87a83e68` : copie de
+   `public/vision/ui/mainpresenter.mjs`, 1 octet ajouté :
+   SHA-256 recalculé `0b8db6b7…` ≠ pin `11f5b456…` → **REFUSÉ**,
+   scène non présentée, incident à consigner. Checkout intact :
+   `node scripts/check-vision-assets.mjs` exit 0 (4/4 pins).
+   Chemin conforme.
 2. **Route source Canvas 404 (runbook §2).** Requête anonyme sur hash
    inexistant → 404 `RESOURCE_NOT_FOUND` émis par `zabcanvas.http`
    avec la route nommée (voir B5) : le 404 est le refus attendu sur
    un locator broker-only, pas une absence d'artefacts — lecture du
    runbook confirmée par la réponse live.
 
+**Rejeu local du cycle d'intégration (nouveau, cette branche) :**
+`tests/unit/prism-integration-local.test.ts` **3/3** — mock Prism
+réel en HTTP loopback (`scripts/mock-prism-scene-source.mjs`,
+contrat décision-A : registre + bundles), `fetchPrismRegistry` et
+`prismSceneResolver` par fetch réel, consommateur
+`OrionSceneControl` réel : lancement → Program / Preview →
+mutation live → panne Prism (scène maintenue, consommateur vivant,
+`onError` `unavailable`, événement `unknown-scene`) → reprise
+(swap normal) → arrêt → reprise à froid (journal persisté :
+`catchup-skipped`, aucune ré-application ; journal perdu :
+catch-up ré-applique les 2 décisions désirées) ; refus de
+démarrage registre indisponible (`PRISM_REGISTRY_UNAVAILABLE`).
+
 **Reste pour fermer B8 :** le rejeu complet en conditions
 d'intégration Prism (application Prism installée, cycle
 lancement → mutation live → arrêt + reprise à froid, runbook
-`prism-integration.md` §2) — exige Prism intégré, hors de portée.
+`prism-integration.md` §2, + mise à jour) — exige Prism installé
+(Electron, package Windows) et donc le PC. Procédure exacte en
+§ Procédures restantes ci-dessous.
 
 ## Décisions
 
@@ -221,14 +292,78 @@ mais le gel casserait B3, pas l'inverse.
 | B1 | Rempli (mergé main `33a9ecc5`) |
 | B2 | Rempli (branche : gate + test, 6/6 rejoué) |
 | B3 | Rempli sur v3.0.1 publié ; à re-prouver sur le prochain tag |
-| B4 | Manquant — exige Prism + broker + identité workload |
-| B5 | Partiel fort — route vivante prouvée ; preuve authentifiée manquante |
+| B4 | Partiel — logique cliente prouvée en local (10/10 + 12/12 + 7/7) ; flux réel (VPS + Prism) manquant |
+| B5 | Partiel fort — route vivante prouvée (re-probé 2026-12-10 17:52 UTC) ; preuve authentifiée manquante |
 | B6 | Rempli (branche Vision `d41a3afa`, matrice v1.0.0) |
 | B7 | Partiel — exige PC Windows (vrai GPU) |
-| B8 | Partiel — relu + répété en local ; rejeu Prism manquant |
+| B8 | Partiel fort — rejeu local complet 3/3 + 2 chemins re-probés ; rejeu Prism installé manquant |
 
 **Clearance : non accordée par ce chantier.** Ce qui la bloque encore :
-B4 (entier), B5 (preuve authentifiée), B7 (bornes par classe),
-B8 (rejeu Prism), B3 (re-preuve sur le prochain candidat). Tant que la
-clearance n'est pas accordée : qualification locale + intégration
-Prism manuelle et vérifiée, pas d'auto-déploiement, pas d'on-air.
+B4 (flux réel), B5 (preuve authentifiée), B7 (bornes par classe),
+B8 (rejeu Prism installé), B3 (re-preuve sur le prochain candidat).
+Tant que la clearance n'est pas accordée : qualification locale +
+intégration Prism manuelle et vérifiée, pas d'auto-déploiement, pas
+d'on-air.
+
+## Procédures restantes (VPS + PC)
+
+### Fermer B4 — exercice réel du flux mTLS / delegation broker
+
+Pré-requis : VPS accessible (sidecar `zabgate-workload.internal:4402`
+en service, agent d'identité + ZabAuth en service), Orion démarré
+avec le montage lecture seule `/etc/zab/workload-orion` (certificat
+client valide, SAN exact, `canvas-trust.json`), une scène Canvas
+réelle avec une ref émise (`resolved-scene-ref`), un jeton opérateur
+courant (Mathias seul peut le fournir), Prism comme appelant (ou
+Orion en appelant direct pour la partie broker — Prism reste requis
+pour la fermeture complète, runbook `prism-integration.md` §1
+étape 4).
+
+1. Vérifier les 5 points de la checklist Orion
+   (`orion-workload-identity.md`) : montage + log `scene-intent`
+   câblé, chaîne du certificat vers la CA workload, EKU clientAuth,
+   SAN exact.
+2. Admettre l'intent avec le JWT opérateur
+   (`POST /internal/v1/workload/auth-contexts/admit`) : Gate vérifie
+   la JWS Canvas et émet le ticket initial (`retry_sequence=0`).
+3. Mint via mTLS workload
+   (`POST /internal/v1/workload/delegations/mint`) : consigner `jti`,
+   `deadline` (= `iat` + 300 s), `retry_sequence`.
+4. Canvas via la délégation
+   (`POST /internal/v1/workload/delegations/{jti}/canvas`) : un seul
+   GET confiné, consigner `envelope_sha256` et vérifier qu'il égale
+   le `scene_digest` de la ref.
+5. Rejouer la même délégation → 409 attendu (use-once) ;
+   `reconcile` → état lu, aucun GET supplémentaire.
+6. Expiration / renouvellement (fenêtre 5 min) : attendre le
+   `deadline` d'une délégation, constater le refus, puis
+   `readmit` + nouveau `mint` + nouveau `canvas` — consigner les
+   deux `jti` et les heures.
+7. Négatifs : accès plaintext au sidecar (refusé), en-tête
+   `X-Workload-SAN` spoofée (ignorée), SAN erroné / EKU absente /
+   certificat révoqué (refusés).
+8. Preuve consignée sous `evidence/` avec date, hashes et verdict
+   explicite. Sans ces 8 étapes, B4 reste ouvert.
+
+### Fermer B8 — rejeu complet sur Prism installé (PC Windows)
+
+Pré-requis : PC Windows Mathias, Prism construit + packagé depuis
+`main` (ou le candidat qualifié), Solar candidat qualifié
+(`PASS_LOCAL` sur les mêmes hashes), `lsdpd` packagé, une scène
+Canvas réelle.
+
+1. Installer l'application Prism (pas seulement en dev).
+2. Lancer : synchronisation source / assets / programme /
+   déclarations, registre Prism servi (`GET /scene-registry` —
+   le mock `scripts/mock-prism-scene-source.mjs` sert de référence
+   de contrat, jamais de substitut), sélection Program / Preview.
+3. Mutation live : changer la sélection, suivre `observed` et
+   l'acquittement du renderer ; consigner les `scene_version`.
+4. Arrêter l'application, puis reprise à froid : vérifier que
+   l'état désiré est re-synchronisé (journal persisté : pas de
+   ré-application ; journal perdu : catch-up ré-applique — même
+   sémantique que le rejeu local `prism-integration-local.test.ts`).
+5. Mise à jour de l'application installée : nouveaux assets Vision
+   épinglés, ancien état abandonné proprement.
+6. Preuve consignée sous `evidence/` avec date, hashes et verdict
+   `PASS_PRISM_INTEGRATION` (ne couvre que Prism, pas la production).

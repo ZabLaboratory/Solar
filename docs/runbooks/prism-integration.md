@@ -12,7 +12,9 @@
 - [ ] Assets Vision régénérés depuis la source `lumencast-vision`
   configurée et épinglés SHA-256 (`npm run check:bundle` vert).
 - [ ] Candidat ZabCanvas publié / déployé : la route source du Canvas
-  déployé répondait 404 dans la preuve du 5 octobre 2026 — à lever avant
+  déployé répond depuis le 2026-12-10 (401 `AUTH_REQUIRED` anonyme,
+  404 `RESOURCE_NOT_FOUND` sémantique sur hash bidon — B5, re-probé
+  en live) ; reste l'acquisition authentifiée d'un vrai asset avant
   toute acquisition distante par Prism.
 - [ ] Bundles Solar vendus périmés dans Prism purgés (Prism #784,
   v0.2.9–12) : Solar ne doit être consommé que par manifeste / paquet

@@ -161,17 +161,21 @@ Voir le runbook [../runbooks/prism-integration.md](../runbooks/prism-integration
 
 ## Frontières externes — ce qui n'est PAS prouvé
 
-La route source du Canvas **déployé** répond encore 404 : il faut
-publier / déployer le candidat Canvas avant une acquisition distante par
-Prism. Ce n'est pas un changement de conception supplémentaire de
-Solar / Orion.
+La route source du Canvas **déployé** répond depuis le 2026-12-10
+(401 `AUTH_REQUIRED` anonyme, 404 `RESOURCE_NOT_FOUND` sémantique sur
+hash bidon — voir B5 dans `bastion-b2-b8-evidence.md`) : l'acquisition
+distante par Prism n'est plus bloquée par un 404 de routage. Reste
+l'acquisition authentifiée d'un vrai asset (jeton + asset existant)
+et le flux broker réel.
 
 Le 404 obtenu avec le bearer opérateur sur un locator **broker-only** est
 le refus attendu. Il ne prouve pas une absence d'artefacts. Le flux
-mTLS / delegation broker n'a pas été exercé dans cette phase et reste à
-vérifier dans l'intégration Prism. La preuve actuelle emploie une clé de
-signature locale au producteur Canvas, la vraie identité et la vraie
-compilation Blue distantes, avec HTTP / SQL locaux.
+mTLS / delegation broker n'a pas été exercé contre le vrai broker dans
+cette phase et reste à vérifier dans l'intégration Prism ; il est
+rejoué en local contre un mock fidèle au contrat depuis le 2026-12-10
+(voir B4 dans `bastion-b2-b8-evidence.md`). La preuve actuelle emploie
+une clé de signature locale au producteur Canvas, la vraie identité et
+la vraie compilation Blue distantes, avec HTTP / SQL locaux.
 
 Les références réelles gardent leur durée de cinq minutes et la readiness
 sa minute. La reprise démontrée est dans cette validité ; aucune autorité

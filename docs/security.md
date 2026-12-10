@@ -42,8 +42,10 @@
   fois, identiquement, dans README, CLAUDE.md, ADR et runbooks
   (proposition §1 — ne pas reproduire l'incohérence ZabRender
   `zab-internal` vs `zabrender-internal`).
-- **Flux mTLS / delegation broker non exercé** ; route source Canvas
-  déployée en 404 dans la preuve (conditions B4–B5).
+- **Flux mTLS / delegation broker non exercé contre le vrai broker** ;
+  route source Canvas déployée répondante depuis le 2026-12-10 (401
+  `AUTH_REQUIRED` anonyme, 404 `RESOURCE_NOT_FOUND` sémantique sur hash
+  bidon — conditions B4–B5, voir `bastion-b2-b8-evidence.md`).
 - **Sandbox CEF / Pulsar.** La sandbox doit rester active dans la
   configuration qualifiée ; toute désactivation = incident documenté
   (proposition S8).

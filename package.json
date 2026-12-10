@@ -59,6 +59,7 @@
     "check:docs": "node scripts/check-documentation.mjs",
     "check:architecture": "npm run check:source-usage && npm run code:check && npm run check:docs && python scripts/check_file_sizes.py",
     "test:peer-install": "node scripts/test-peer-install.mjs",
+    "prove:bastion-b4": "node scripts/prove-broker-delegation-local.mjs",
     "test:architecture": "node --test tests/tooling/*.test.mjs"
   },
   "dependencies": {
