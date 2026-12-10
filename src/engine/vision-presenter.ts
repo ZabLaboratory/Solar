@@ -399,6 +399,7 @@ async function mountVisionSceneNow(
       mediaSources.accept(compositionFrame);
     }
     if (
+      (message.type === "frame-submitted" && message.finalStep === false) ||
       !VISION_COMPLETED_REQUESTS.has(message.type) ||
       message.seq === undefined
     )

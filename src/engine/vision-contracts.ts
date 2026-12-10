@@ -22,6 +22,8 @@ export interface VisionLiveMediaSource {
 export interface VisionPresenterMessage {
   type: string;
   seq?: number;
+  /** False while a sequenced text transaction still has presentation steps. */
+  finalStep?: boolean;
   message?: string;
   phase?: string;
   timing?: Record<string, unknown>;

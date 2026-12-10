@@ -51,6 +51,22 @@ package can therefore qualify a newer native server without implying that the
 running common dev runtime has adopted it. Browser client pins remain independent
 when their upstream files and wire contract have not changed.
 
+## Embedded presenter at 144 Hz
+
+The pinned Vision presenter reports each visible text group with the same
+transaction sequence. Solar copies every submitted frame to its front canvas,
+and completes the transaction only when `finalStep` is true. Messages without
+this field retain their single-frame completion contract. This keeps scene
+transitions and subsequent patches behind the complete text transaction.
+`tests/unit/vision-session.test.ts` exercises an intermediate group followed by
+its final group and checks both canvas copies and promise completion.
+
+The presenter consumes the public `visionTextureQueue` event from the Pulsar
+browser host to pace text groups against available texture capacity. The runtime
+uses the adaptive text budget shipped by Vision. The manifest in
+`public/vision/vision-assets.json` identifies the engine revision and rebuilt
+assets installed with this integration.
+
 ## Proof contract
 
 `native-burst-producer.mjs` prepares 512 different native transactions with unique

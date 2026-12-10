@@ -329,6 +329,54 @@ it("enables native atlas mode before loading and returns only the matching submi
   expect(fake.created).toBe(1);
 });
 
+it("waits for the final presentation step before completing a sequenced text patch", async () => {
+  const { target, delivery, pack } = setup();
+  const scene = await mountVisionScene(
+    target,
+    delivery,
+    {},
+    vi.fn(),
+    vi.fn(),
+    pack,
+    true,
+  );
+  fake.heldTypes.add("patch");
+  let completed = false;
+  const patched = scene.applyPatch({ opacity: 0.5 }).then(() => {
+    completed = true;
+  });
+  await vi.waitFor(() =>
+    expect(fake.held.some(({ type }) => type === "patch")).toBe(true),
+  );
+  const request = [...fake.sent]
+    .reverse()
+    .find(({ type }) => type === "patch")!;
+  const listener = fake.listeners[0]!;
+  const copied = vi.mocked(HTMLCanvasElement.prototype.getContext).mock
+    .results[0]!.value.drawImage;
+  const copies = copied.mock.calls.length;
+  listener({
+    data: {
+      type: "frame-submitted",
+      seq: request.seq as number,
+      finalStep: false,
+    },
+  });
+  await Promise.resolve();
+  expect(completed).toBe(false);
+  expect(copied.mock.calls.length).toBe(copies + 1);
+  listener({
+    data: {
+      type: "frame-submitted",
+      seq: request.seq as number,
+      finalStep: true,
+    },
+  });
+  await patched;
+  expect(completed).toBe(true);
+  expect(copied.mock.calls.length).toBe(copies + 2);
+});
+
 it("disables atlas output when the same engine later renders a canonical scene", async () => {
   const { target, delivery, pack } = setup();
   fake.composition = compositionFrame();
