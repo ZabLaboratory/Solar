@@ -62,20 +62,22 @@ The LSDP/2.0 + LSML 1.2 freeze (`Lumencast/lumencast-protocol`, main
   `lsdp/2.0-tcp` contient `/`, invalide comme token de sous-protocole
   WebSocket (RFC 6455) : le token WS reste donc `lsdp.v2-ws` (binding
   JSON texte §4, B1). En entrée, pendant la fenêtre D-15, `lsdp.v2`,
-  `draft2` et `LSDP-TCP/2.0-draft2` restent acceptés. Solar annonce
-  `lsdp/2.0-tcp` (`NATIVE_WIRE`), le client vendored l'envoie
+  `draft2` et `LSDP-TCP/2.0-draft2` restaient acceptés ; la fenêtre
+  est fermée depuis l'étape 5 (2026-12-10, voir ci-dessous). Solar
+  annonce `lsdp/2.0-tcp` (`NATIVE_WIRE`), le client vendored l'envoie
   (`WIRE`) et le manifest packagé le porte ; les contrôles de manifest
-  acceptent les noms transitoires en entrée.
+  acceptaient les noms transitoires en entrée (retiré à l'étape 5).
 - **What is done.** The vendored browser client
   (`vendor/lsdp-native-browser/src/browser.js`) **now sends `lsdp/2.0-tcp`**
-  in its HELLO and accepts the server HELLO under `lsdp/2.0-tcp`,
-  `lsdp.v2`, `draft2` and `LSDP-TCP/2.0-draft2` (transitional `D15-WINDOW`
-  acceptance, removal = step 5 below); the negotiated name is retained
+  in its HELLO and accepts the server HELLO under `lsdp/2.0-tcp` only
+  since step 5 (2026-12-10), which removed the transitional
+  `D15-WINDOW` acceptance of `lsdp.v2`, `draft2` and
+  `LSDP-TCP/2.0-draft2`; the negotiated name is retained
   (`this.wire`); the byte pin is updated
   (`scripts/check-native-client.mjs`). Solar announces `lsdp/2.0-tcp`
   (`NATIVE_WIRE`, `src/server/native-server.ts`) and requires a
   packaged manifest `wire: "lsdp/2.0-tcp"` (transitional names accepted
-  on input); `NATIVE_WIRE_V2` (the old §3
+  on input until step 5); `NATIVE_WIRE_V2` (the old §3
   name, declared but never used for sending) is removed. The packaging
   scripts (`check-native-package.mjs`, `package-native-server.mjs`)
   and the tooled test fixtures follow the same value.
@@ -100,7 +102,9 @@ The LSDP/2.0 + LSML 1.2 freeze (`Lumencast/lumencast-protocol`, main
      already `lsdp/2.0-tcp`).
   5. Removal of the transitional acceptances (`D15-WINDOW`) on all
      three sides: D-15 then applies strictly (`VERSION_MISMATCH` for
-     any other name).
+     any other name). **DONE on the Solar side 2026-12-10 (this
+     branch, step 5)** — the server and Orion removals remain theirs
+     to confirm.
 - **D-9 — IMPLEMENTED on this branch (chantier 1/7, 2026-12-09),
   merge-blocked on Mathias's confirmation.** The impact report said
   "Solar conformant de facto"; that was true for rendering
@@ -135,7 +139,9 @@ The LSDP/2.0 + LSML 1.2 freeze (`Lumencast/lumencast-protocol`, main
   fallback to the full snapshot on any failure. The current server
   rejects the field (`exact()` validation on `subscribe`): the flag
   must stay OFF until the server announces support.
-- **Signed admission: not implemented, see
-  [signed-admission-state.md](../contracts/signed-admission-state.md).**
+- **Signed admission: wired on the antenna path (2026-12-10, step 5
+  push): `sceneLibraryResolver(library, { capsuleTrustStore })` +
+  `OrionSceneControlConfig.capsuleTrustStore`, opt-in, fail-closed;
+  see [signed-admission-state.md](../contracts/signed-admission-state.md).**
 - **`orion/state` → scene consumer: see
   [orion-scene-control.md](../development/orion-scene-control.md).**

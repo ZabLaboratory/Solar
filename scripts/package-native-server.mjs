@@ -34,15 +34,10 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
-// D-15 (correction 2026-12-10) : le wire annoncé est `lsdp/2.0-tcp` ;
-// `lsdp.v2`, `draft2` et `LSDP-TCP/2.0-draft2` restent acceptés en entrée
-// pendant la fenêtre D-15 (D15-WINDOW).
-const acceptedWires = [
-  "lsdp/2.0-tcp",
-  "lsdp.v2",
-  "LSDP-TCP/2.0-draft2",
-  "draft2",
-];
+// D-15 (correction 2026-12-10), fenêtre fermée (étape 5, 2026-12-10) :
+// seul `lsdp/2.0-tcp` est accepté ; `lsdp.v2`, `draft2` et
+// `LSDP-TCP/2.0-draft2` sont rejetés.
+const acceptedWires = ["lsdp/2.0-tcp"];
 
 if (previous !== undefined) {
   if (

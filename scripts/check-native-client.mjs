@@ -5,7 +5,7 @@ const expected = {
   // 2026-12-10, décision Mathias) on top of the vendored upstream bytes;
   // the pin below is the hash of the file as committed on this branch.
   "src/browser.js":
-    "ef8a883426567e2942ee62505955b5e7fd6866fd4b299b9f51e8ee51e4f139c3",
+    "763895aaf7c30d10a6d562da982ebc17d6a677fbb8bb130632339bea3dc1832d",
   "src/error.js":
     "53bd68fb8bd16b83cdfa573a5335153c5573609c14e4d46dfb81212cd833c7d1",
   "src/strict-json.js":

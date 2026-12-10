@@ -4,11 +4,7 @@ export interface IncomingContext {
 }
 /** HELLO wire (D-15, correction 2026-12-10: `lsdp/2.0-tcp`) sent by the vendored client. */
 export const WIRE: string;
-/** Transitional HELLO names accepted inbound only (D15-WINDOW). */
-export const WIRE_PREVIOUS: string;
-export const WIRE_LEGACY: string;
-export const WIRE_DRAFT2: string;
-/** True when a server HELLO `wire` is accepted during the D15 window. */
+/** True when a server HELLO `wire` is accepted: only `lsdp/2.0-tcp` (D15 window closed, step 5, 2026-12-10). */
 export function acceptsHelloWire(wire: string): boolean;
 export class BrowserLSDP {
   constructor(url: string, options?: {
@@ -23,9 +19,7 @@ export class BrowserLSDP {
     onClose?: (error: Error) => void;
   };
   /**
-   * Wire name negotiated in the server HELLO (`WIRE`, or one of the
-   * D15-WINDOW transitional names `WIRE_PREVIOUS` / `WIRE_LEGACY` /
-   * `WIRE_DRAFT2`).
+   * Wire name negotiated in the server HELLO (`WIRE`).
    * Optional: worker-based peers (`NativeWorkerClient`) speak the same
    * protocol but do not expose the negotiated name.
    */

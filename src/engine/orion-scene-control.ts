@@ -9,7 +9,8 @@ import {
   type SlotDelta,
 } from "./orion-slot-projection";
 import { nativeTreeHash } from "../internal/native-tree";
-import { decodeSceneSource } from "../scenes/cache";
+import { decodeSceneSource, verifySceneSourceCapsule } from "../scenes/cache";
+import type { TrustStore } from "../scenes/signed-capsule";
 import {
   requireLSML,
   type LSMLDocument,
@@ -105,12 +106,14 @@ export type SceneResolver = (
 /**
  * Resolver backed by Solar's disk scene library: only current, authorized,
  * published revisions are exposed. The library itself is the trust
- * boundary (synchronized from the ZabCanvas gateway); capsule signature
- * verification is NOT done here — see
+ * boundary (synchronized from the ZabCanvas gateway). When a
+ * `capsuleTrustStore` is passed via `admission`, the detached signed
+ * capsule is verified before the scene is returned — see
  * `docs/contracts/signed-admission-state.md`.
  */
 export function sceneLibraryResolver(
   library: SceneSourceLibrary,
+  admission?: { capsuleTrustStore?: TrustStore },
 ): SceneResolver {
   return async (sceneId, sceneVersion) => {
     if (!sceneVersion) return null;
@@ -124,6 +127,13 @@ export function sceneLibraryResolver(
         delivery.sceneVersion !== sceneVersion
       )
         return null;
+      // Antenna admission: when a trust store is configured, the detached
+      // signed capsule is required and must verify — otherwise the scene
+      // is not switched and the current scene is kept. Without a trust
+      // store the legacy behaviour applies (no capsule check).
+      if (admission?.capsuleTrustStore) {
+        await verifySceneSourceCapsule(delivery, admission.capsuleTrustStore);
+      }
       raw =
         delivery.format === "lsml"
           ? delivery.data

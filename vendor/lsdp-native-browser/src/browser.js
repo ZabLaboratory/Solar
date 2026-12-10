@@ -5,28 +5,19 @@ import { LSDPError, deferred } from "./error.js";
  * Mathias) : valeur **`lsdp/2.0-tcp`** — envoyée dans le HELLO de ce
  * client. La valeur `lsdp.v2` (gel du 2026-12-09) est renversée :
  * `lsdp/2.0-tcp` est le wire TCP, `lsdp.v2-ws` reste le token du
- * binding WS JSON texte (§4). D15-WINDOW : le HELLO serveur est
- * accepté sous `lsdp/2.0-tcp`, sous `lsdp.v2`, sous `draft2` et sous
- * `LSDP-TCP/2.0-draft2` (déployé) — acceptation transitoire
- * uniquement, retrait = étape 5 du plan de fenêtre (ADR-003).
+ * binding WS JSON texte (§4). Fenêtre D-15 FERMÉE (étape 5,
+ * 2026-12-10) : seul `lsdp/2.0-tcp` est accepté en entrée ;
+ * `lsdp.v2`, `draft2` et `LSDP-TCP/2.0-draft2` sont rejetés
+ * (INCOMPATIBLE_WIRE). Voir docs/adr/ADR-003-lsdp-tcp-only.md.
  * Le sous-protocole `lsdp.v2.draft2` ci-dessous n'est PAS renommé :
  * le `lsdp.v2-ws` gelé est du texte JSON, framing différent du
  * binaire actuel. Renommer sans le client texte-JSON (B1) offrirait
  * un binding que ce client ne sait pas honorer.
- * Voir docs/adr/ADR-003-lsdp-tcp-only.md.
  */
 export const WIRE = "lsdp/2.0-tcp";
-export const WIRE_PREVIOUS = "lsdp.v2";
-export const WIRE_LEGACY = "LSDP-TCP/2.0-draft2";
-export const WIRE_DRAFT2 = "draft2";
-/** HELLO `wire` names accepted from the server during the D15 window. */
+/** Seul `lsdp/2.0-tcp` est accepté (fenêtre D-15 fermée, étape 5, 2026-12-10). */
 export function acceptsHelloWire(wire) {
-  return (
-    wire === WIRE ||
-    wire === WIRE_PREVIOUS ||
-    wire === WIRE_LEGACY ||
-    wire === WIRE_DRAFT2
-  );
+  return wire === WIRE;
 }
 const DEFAULT = {
   frameBytes: 65536,

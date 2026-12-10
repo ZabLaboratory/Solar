@@ -6,9 +6,10 @@
 > renversée ; le token WS `lsdp.v2-ws` est inchangé). Server: native
 > Rust LSDP server (`Lumencast/lumencast-lsdp-native`, `lsdpd`). This
 > is **not** LSDP/1 (JSON WebSocket, published spec). See
-> [ADR-003](../adr/ADR-003-lsdp-tcp-only.md). During the D-15 window,
-> the `lsdp.v2`, `draft2` and `LSDP-TCP/2.0-draft2` HELLOs remain
-> accepted on input (transitional, removal = step 5 of the window plan).
+> [ADR-003](../adr/ADR-003-lsdp-tcp-only.md). Since step 5
+> (2026-12-10) the D-15 window is closed: only the `lsdp/2.0-tcp`
+> HELLO is accepted on input; `lsdp.v2`, `draft2` and
+> `LSDP-TCP/2.0-draft2` are refused.
 
 ## 1. What Solar expects from the server
 
