@@ -1,12 +1,15 @@
 # M8 — Registre des scènes + bundles par `scene_id`, rôle Prism
 
-> **Statut : spécifié et partiellement implémenté, 2026-12-09, branche
-> `Anaïs-Recherche-solar-lsdp-2` (chantier 5/7). Le consommateur
-> `orion/state` → scène existe et est testé ; ce qui manque pour
-> l'antenne n'est pas du code mais une décision d'architecture :
-> **Q-M8** (§5) — qui est la source de vérité du registre et des bundles.
-> Sans réponse, le consommateur reste non auto-démarré et non activable
-> en production.**
+> **Statut : spécifié, décision A tranchée et implémentée côté Solar,
+> 2026-12-10, branche `Anaïs-Recherche-solar-m8-sceneresolver`
+> (chantier 6/9). Q-M8 tranchée par Mathias 2026-12-10 15:38 CET
+> (« Go tout traiter ») : option A — Prism fournit tout. Le
+> consommateur `orion/state` → scène existe et est testé ; l'adaptateur
+> Prism (`prismSceneResolver` + `fetchPrismRegistry`) existe et est
+> testé ; ce qui manque pour l'antenne n'est plus une décision
+> d'architecture mais la mise en service côté Prism (les deux endpoints
+> de `docs/development/prism-scene-source.md`) et la preuve e2e. Le
+> consommateur reste non auto-démarré.
 
 ## 1. Ce qui existe déjà (code, testé)
 
@@ -76,6 +79,18 @@ Contrat (appliqué par `applySwap`, testé) :
 
 Deux fournisseurs existent côté Solar :
 
+- **`prismSceneResolver(config)` — décision A (2026-12-10).**
+  `src/engine/prism-scene-source.ts` : fetch HTTP du bundle exact
+  pour (`scene_id`, `scene_version`) au moment du switch, timeout 5 s
+  par défaut. Accepte la delivery `solar.scene-cache.v1` (zip, même
+  format que la bibliothèque) ou du LSML JSON brut ; vérification
+  d'identité dans les deux cas. Échec = `null`, jamais de throw :
+  404 → `unknown-scene`, bundle invalide → `invalid-bundle`, Prism
+  indisponible (réseau, 5xx, timeout) → `unavailable` — chaque cas est
+  rapporté via `onError`, la scène est maintenue et le consommateur
+  reste vivant (sémantique tranchée §6). Avec `capsuleTrustStore`, la
+  capsule détachée est exigée comme sur le chemin bibliothèque (le
+  LSML JSON brut, sans capsule, est alors refusé).
 - **`sceneLibraryResolver(library)`** — `SceneSourceLibrary` disque :
   `library.read(sceneId, sceneVersion)` → `decodeSceneSource` → LSML
   (JSON direct ou `scene.lsml` dézippé) → `requireLSML` + vérification
@@ -134,14 +149,20 @@ que le snapshot vide au démarrage — sans effet sur le rendu.
 Prism est le déclencheur, Solar l'exécuteur. Séquence exacte :
 
 1. **Préparer** : construire le registre (§2) et la source de bundles
-   (§3) — voir Q-M8 pour qui les fournit — et synchroniser la
-   bibliothèque si le mode swap l'utilise (sinon chaque décision est
-   `unknown-scene` et la scène reste en place).
+   (§3) — décision A : Prism sert les deux sur HTTP
+   (`docs/development/prism-scene-source.md`) et Solar les consomme via
+   `startOrionSceneControl({ prism })` ; la bibliothèque Solar
+   (option B) reste disponible en repli sans changement de code.
+   Synchroniser la bibliothèque si le mode swap l'utilise (sinon chaque
+   décision est `unknown-scene` et la scène reste en place).
 2. **Démarrer** : `server.startOrionSceneControl({ registry,
-resolveScene | sceneLibrary, journal?, onJournal, onEvent, onSlots })`
+resolveScene | sceneLibrary | prism, journal?, onJournal, onEvent, onSlots })`
    — après `server.start()` (connexion live exigée, `LSDP_NOT_READY`
    sinon) et avec la ressource `orion/state` déclarée
-   (`ORION_SCENE_CONTROL_RESOURCE_REQUIRED` sinon).
+   (`ORION_SCENE_CONTROL_RESOURCE_REQUIRED` sinon). En mode Prism
+   (`prism`), le registre est récupéré et validé au démarrage
+   (`PRISM_REGISTRY_UNAVAILABLE` / `ORION_SCENE_REGISTRY_INVALID`
+   refusent le démarrage) et `registry` est omis.
 3. **Persister le journal** : `onJournal` à chaque décision appliquée ;
    repasser le journal au redémarrage. Sans lui, un redémarrage
    ré-applique avec un id déterministe → `ID_REUSED` → arrêt
@@ -172,11 +193,20 @@ doit pas :
 - un démarrage avec un journal vide après un redémarrage processus
   risque l'arrêt `ID_REUSED` (§5.3).
 
-## 6. Question fermée Q-M8 — à trancher par Mathias
+## 6. Question fermée Q-M8 — TRANCHÉE : option A (2026-12-10)
 
 > **Q-M8 : en production, qui fournit à Solar le registre des scènes et
 > les bundles par `scene_id` — Prism, la bibliothèque Solar, ou
 > `orion/state` ?**
+>
+> **Décision Mathias, 2026-12-10 15:38 CET (« Go tout traiter ») :
+> A — Prism fournit tout.** Registre + bundles servis par Prism sur
+> HTTP, consommés par Solar via `prismSceneResolver` /
+> `fetchPrismRegistry` (`src/engine/prism-scene-source.ts`) et
+> `startOrionSceneControl({ prism })`. Contrat HTTP, timeouts et
+> sémantique de panne : `docs/development/prism-scene-source.md`.
+> Option B (bibliothèque Solar) reste disponible en repli sans
+> changement de code.
 
 | Option                                  | Contenu                                                                                                                                                                                                             | Conséquences                                                                                                                                                                                                                                        |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -191,7 +221,17 @@ côtés et qui garde la décision de contenu chez celui qui la prend
 changement de code si Prism ne peut pas servir les bytes au moment du
 switch. C n'apporte rien tant que la source des bytes n'est pas tranchée.
 
-**Tant que Q-M8 n'est pas tranchée :** pas d'activation en production
-du consommateur, pas de registre de production, pas de preuve e2e
-complète (vrai `lsdpd` + vrai sink Orion + module TypeScript — le
-prototype `.mjs` l'a été, 8/8, le module TS ne l'a pas été).
+**Mode de panne tranché pour A (2026-12-10, chantier 6/9).** La
+question ouverte de l'option A (« latence + mode de panne à définir :
+décision non résolue = scène maintenue ») est tranchée : Prism
+indisponible, bundle invalide ou scène inconnue au moment du switch
+→ décision non résolue → scène maintenue, consommateur vivant, cause
+observable via `onError` ; seule l'indisponibilité du registre au
+démarrage refuse le démarrage. Détail :
+`docs/development/prism-scene-source.md` §6.
+
+**Reste avant activation en production :** endpoints Prism à servir
+(`docs/development/prism-scene-source.md` §2), pas de registre de
+production tant qu'ils ne le sont pas, et pas de preuve e2e complète
+(vrai `lsdpd` + vrai sink Orion + module TypeScript — le prototype
+`.mjs` l'a été, 8/8, le module TS ne l'a pas été).

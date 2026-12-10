@@ -97,7 +97,10 @@ export function emptyOrionSceneJournal(): OrionSceneJournal {
   return { lastApplied: null, lastStep: {}, applied: [] };
 }
 
-/** Production bundle source: (scene_id, scene_version) -> LSML, or null. */
+/** Production bundle source: (scene_id, scene_version) -> LSML, or null.
+ * Two providers exist: `sceneLibraryResolver` (option B, Solar disk
+ * library) and `prismSceneResolver` (decision A, Prism serves the bytes
+ * over HTTP — see `src/engine/prism-scene-source.ts`). */
 export type SceneResolver = (
   sceneId: string,
   sceneVersion: string | null,
@@ -260,7 +263,7 @@ async function deterministicId(seed: string): Promise<string> {
     .slice(0, 32);
 }
 
-function validateRegistry(registry: OrionSceneRegistry): void {
+export function validateRegistry(registry: OrionSceneRegistry): void {
   if (!registry || registry.version !== 1)
     throw new Error("ORION_SCENE_REGISTRY_INVALID");
   const lanes = Object.entries(registry.lanes ?? {});

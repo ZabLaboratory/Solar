@@ -13,18 +13,16 @@ import { fileURLToPath } from "node:url";
 import { BrowserLSDP } from "../../vendor/lsdp-native-browser/src/browser.js";
 import { nativeTreeHash, validateNativeJSON } from "../internal/native-tree";
 import { requireLSML } from "../scenes/native-document";
-import type { TrustStore } from "../scenes/signed-capsule";
-import { resolveCapsuleTrustStore } from "../scenes/trust-roots-file";
+import {
+  resolveOrionSceneSource,
+  type OrionSceneSourceConfig,
+} from "./orion-scene-source";
 import {
   OrionSceneControl,
   emptyOrionSceneJournal,
-  sceneLibraryResolver,
   type OrionSceneControlOptions,
   type OrionSceneJournal,
-  type OrionSceneRegistry,
-  type SceneResolver,
 } from "../engine/orion-scene-control";
-import type { SceneSourceLibrary } from "./scene-library";
 import { requireNativeCompositionState } from "../scenes/native-composition-state";
 import type { Operation } from "fast-json-patch";
 import { NativeState } from "../internal/native-state";
@@ -60,22 +58,12 @@ export interface ReceptionOptions {
     state: "recovering" | "ready";
   }) => void;
 }
-export interface OrionSceneControlConfig {
-  registry: OrionSceneRegistry;
-  /** Production document swap. Absent: bench patch mode (counter leaf). */
-  resolveScene?: SceneResolver;
-  /** Builds the resolver from Solar's disk scene library (only current,
-   * authorized, published revisions). Mutually exclusive with `resolveScene`;
-   * the library must be synchronized before starting, otherwise every
-   * decision is unresolvable and the scene stays put. */
-  sceneLibrary?: SceneSourceLibrary;
-  /** Signed-capsule trust store (`lsdp-trust-roots/1`) for the antenna path:
-   * when set, library resolution requires a valid detached capsule; without
-   * it, legacy behaviour applies (no check, never `allowUnsignedLegacy`). */
-  capsuleTrustStore?: TrustStore;
-  /** Path to a `lsdp-trust-roots/1` file, loaded at startup like
-   * `capsuleTrustStore` (mutually exclusive; unset = legacy behaviour). */
-  capsuleTrustStorePath?: string;
+/**
+ * Scene-control start options: scene source (`OrionSceneSourceConfig` —
+ * registry, resolver, library, Prism decision A, capsule trust store)
+ * plus journal and event wiring.
+ */
+export interface OrionSceneControlConfig extends OrionSceneSourceConfig {
   journal?: OrionSceneJournal;
   onJournal?: (journal: OrionSceneJournal) => void;
   onEvent?: (event: Record<string, unknown>) => void;
@@ -775,9 +763,10 @@ export class SolarReceptionServer {
     if (this.orionControl) throw new Error("ORION_SCENE_CONTROL_ACTIVE");
     if (!this.options.resources["orion/state"])
       throw new Error("ORION_SCENE_CONTROL_RESOURCE_REQUIRED");
-    if (config.resolveScene && config.sceneLibrary)
-      throw new Error("ORION_SCENE_CONTROL_RESOLVER_AMBIGUOUS");
-    const capsuleTrustStore = resolveCapsuleTrustStore(config);
+    // The scene source is resolved first (exclusivity, trust-store
+    // resolution, then the Prism registry fetch in decision-A mode): an
+    // ambiguous config is refused even when the server is not started.
+    const source = await resolveOrionSceneSource(config);
     const connection = this.connection;
     if (!connection) throw new Error("LSDP_NOT_READY");
     // The journal is created once and kept across restarts: without it a
@@ -788,14 +777,8 @@ export class SolarReceptionServer {
     const journal = config.journal ?? emptyOrionSceneJournal();
     const controlOptions: OrionSceneControlOptions = {
       wsUrl: connection.websocketUrl,
-      registry: config.registry,
-      resolveScene:
-        config.resolveScene ??
-        (config.sceneLibrary
-          ? sceneLibraryResolver(config.sceneLibrary, {
-              capsuleTrustStore,
-            })
-          : undefined),
+      registry: source.registry,
+      resolveScene: source.resolveScene,
       journal,
       onJournal: config.onJournal,
       onEvent: config.onEvent,
