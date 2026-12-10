@@ -203,3 +203,23 @@ publique correspondante. Paire éphémère générée 2026-12-09, clé privée
 détruite après signature, jamais stockée. **Vecteur de test uniquement,
 jamais une clé de production.** Les trois implémentations (natif,
 Vision, Solar) vérifient ce même vecteur dans leurs tests.
+
+## 8. Seed de la racine (2026-12-10)
+
+- **Seed :** `config/trust-roots.example.json` — racine vide (zéro clé,
+  fail-closed par construction), à copier vers le chemin de déploiement
+  de l'opérateur. Politique : voir le document trust-roots-policy du
+  dépôt natif (miroir de référence, hors Solar) — racines locales, durée
+  de vie 90 jours, une clé par rôle émetteur, bascule antenne proposée
+  2027-01-08 (répétition 2026-12-18), sans activation sans Go de Mathias.
+- **Chargement :** `src/scenes/trust-roots-file.ts`
+  (`loadTrustStoreFromFile`, Node uniquement — le vérifieur
+  `signed-capsule.ts` reste utilisable dans le navigateur, sans
+  `node:fs`) ; `OrionSceneControlConfig.capsuleTrustStorePath` le
+  branche dans `startOrionSceneControl` (exclusif avec
+  `capsuleTrustStore`, chargé une fois au démarrage). Sans chemin
+  configuré, comportement legacy inchangé.
+- **Outil de signature :** `lsdp-sign` côté natif (référence) ; aucune
+  signature n'est produite ici. Le chemin seed synchrone des
+  ressources initiales reste non branché (ressources initiales =
+  `null` après perte de receiver, jamais ressuscitées depuis un seed).
