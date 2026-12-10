@@ -1,4 +1,4 @@
-> **Statut — dernière vérification : 2026-12-08.** `@zablab/solar` v3.0.1. Voir l'[index docs](../README.md).
+> **Candidat vérifié le 10 décembre 2026.** `@zablab/solar` v3.0.2. Voir l'[index docs](../README.md).
 
 # Solar release and deployment contract
 
@@ -10,7 +10,7 @@ a runner provisioned, Linux qualified or the installed Prism application migrate
 
 ## Build and qualify
 
-The workflow triggers on `v*.*.*` tags and uses the configured `[self-hosted, vps-ovh]` runner
+The workflow triggers on `v*.*.*` tags and uses the GitHub-hosted Ubuntu runner
 with Node 22. It performs npm installation, lint, type checks, architecture checks, native
 client pins, tests, build and bundle checks. The package version must match the tag.
 
@@ -37,11 +37,12 @@ npm.cmd run package:native -- --binary <lsdpd> --platform linux-x64 --revision <
 npm.cmd run check:native-package -- win32-x64 linux-x64
 ```
 
-The release workflow downloads both native receiver binaries from the public
-[`native-lsdp-24c0517` staging release](https://github.com/ZabLaboratory/Solar/releases/tag/native-lsdp-24c0517).
-They were produced by the Windows and Ubuntu CI jobs for the same LSDP-native
-source revision `24c051785a178f5b514b9d2e21a6c44ba6c978d1`. The workflow checks
-their pinned SHA-256 digests before packaging; missing or changed bytes fail assembly.
+Solar v3.0.2 requires native revision `bfce102897a9d147ec4d7bc05fd8f0b0a46bc933` on both platforms.
+The release workflow expects a staging release named `native-lsdp-bfce1028` in this repository
+with the assets `lsdpd-win32-x64.exe` and `lsdpd-linux-x64`. Stage the qualified
+bytes before tagging Solar. The workflow compares both SHA-256 digests, then starts
+the Linux receiver and exercises the LSDP 2.0 data path before creating the tarball.
+Earlier release v3.0.1 used the draft2 receiver at revision `24c0517`.
 The manifest pins platform binary digests and source revision. The installed
 application requires no Cargo, source checkout or esbuild.
 

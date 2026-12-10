@@ -90,6 +90,10 @@ export class SceneSourceLibrary {
     }
     return report;
   }
+  /** Scene IDs authorized by the last completed catalogue synchronization. */
+  listSceneIds(): string[] {
+    return [...this.versions.keys()];
+  }
   /** Only current, authorized, published revisions are exposed to the browser. */
   async read(sceneId: string, version: string): Promise<Uint8Array | null> {
     if (this.versions.get(sceneId) !== version) return null;

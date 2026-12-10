@@ -43,7 +43,7 @@ describe("deployment egress deny-all (B2)", () => {
     expect(unknown).toEqual([]);
   });
 
-  it("isolated probe: zero TCP connects succeed under unshare -n", () => {
+  it.runIf(process.platform === "linux")("isolated probe: zero TCP connects succeed under unshare -n", () => {
     const probe = spawnSync("unshare", ["-n", process.execPath, join(ROOT, "scripts/check-deployment-egress.mjs"), "--isolated"], {
       encoding: "utf8",
       timeout: 30000,

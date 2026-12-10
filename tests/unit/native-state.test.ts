@@ -34,7 +34,7 @@ describe("immutable native state and incremental integrity", () => {
     // D-9 rule 5: 2^53 is exactly representable and now accepted (it
     // hashes like 2^53); a lone surrogate is still nonportable.
     expect(
-      NativeState.from({ ...snapshot, big: 9007199254740993 }, hasher)
+      NativeState.from({ ...snapshot, big: Number("9007199254740993") }, hasher)
         .stateHash,
     ).toBe(
       NativeState.from({ ...snapshot, big: 9007199254740992 }, hasher)

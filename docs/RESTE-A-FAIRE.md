@@ -116,8 +116,7 @@ B6 rempli.
   + `fetchPrismRegistry`, mode de panne tranché (404 / bundle invalide /
   Prism indisponible → résolveur `null`, scène maintenue). Tests 44/44
   (prism 17/17, orion-scene-control 17/17, native-reception 10/10).
-  Main `8c717c8d` → `309c8897`. Reste hors périmètre M8 : endpoints à servir
-  côté Prism, preuve e2e contre vrai `lsdpd` + vrai sink Orion (voir Vigilance).
+  Main `8c717c8d` → `309c8897`. Reste hors périmètre M8 : qualifier le parcours en session Prism installée après distribution du paquet Solar compatible (voir Vigilance).
   Réf. : `TOUT-MERGES-SOLAR-2026-12-10.md` §3.
 - **`check:docs` rouge corrigé et mergé.** Cause : merge Bastion (`341372bb`),
   4 échecs (3 chemins manquants dans `bastion-b2-b8-evidence.md`, 1 outil
@@ -125,7 +124,7 @@ B6 rempli.
   (`02f93cd4`), `npm run check:docs` rejoué en local sur l'arbre mergé : **0 échec**.
   Main Solar `87a83e68` → `b32cb166`. Réf. : `SOLAR-FIX-CHECK-DOCS-2026-12-10.md`,
   `FIX-TRAITABLE-2026-12-10.md` §2.
-- **Référence `docs/vision/` corrigée.** `docs/vision/` n'a jamais existé dans
+- **Référence au [dossier de documentation de Vision](https://github.com/Lumencast/lumencast-vision/tree/291bde0c61b64590c27c7c812a0aa9fb57985d67/docs/vision) corrigée.** Ce dossier n'a jamais existé dans
   Solar (0 commit sur ce chemin) ; la référence a été corrigée, rien recréé.
   Main Solar `87a83e68` → `b32cb166`. Réf. : `FIX-TRAITABLE-2026-12-10.md` §2.
 
@@ -147,16 +146,13 @@ B6 rempli.
 - **B3 à re-prouver sur le prochain tag** (tarball sha256 == manifeste,
   4/4 pins Vision, 2/2 binaires natifs == pins `release.yml`).
   Réf. : `TOUT-TRAITER-2026-12-10.md` §5.
-- **Endpoints Prism + preuve e2e** (hors périmètre M8) : endpoints à servir
-  côté Prism, preuve e2e contre vrai `lsdpd` + vrai sink Orion.
+- **Endpoints Prism + preuve e2e** (hors périmètre M8) : qualifier le parcours en session Prism installée après distribution du paquet Solar compatible.
   Réf. : `TOUT-TRAITER-2026-12-10.md` §6.
 - **`vision-web` (WASM) non branché ; seed synchrone Solar non branché**
   (capsule). Réf. : `TOUT-TRAITER-2026-12-10.md` §7.
 - **Identifiants obs-websocket pour Solar : toujours en attente.**
   Réf. : `CODEX-SYNC-2026-12-10.md`.
-- **`eslint` complet : 4 erreurs pré-existantes sur main**
-  (`no-loss-of-precision`, 3 fichiers hors M8/capsule/bastion) — connues,
-  non introduites par les merges du 2026-12-10.
+- **Lint des vecteurs D-9 corrigé sur le candidat 3.0.2.** Les tests passent par la conversion décimale explicite vers float64.
   Réf. : `TOUT-MERGES-SOLAR-2026-12-10.md`.
 - **`native-state` : timeout 5 s flaky sous charge VM**, 26/26 en isolation —
   pas une régression des merges. Suite complète 683/684 au dernier point.
@@ -165,7 +161,7 @@ B6 rempli.
 ## Compte
 
 - À faire : **7** (§1–§7, dont clearance Bastion qui les recouvre).
-- Fait : **3** (Q-M8, `check:docs`, référence `docs/vision/`).
+- Fait : **3** (Q-M8, `check:docs`, référence documentaire de Vision).
 - Décisions tranchées : **2** (release par tag, ZabRender).
 - Vigilance : **6**.
 

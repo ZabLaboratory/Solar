@@ -117,3 +117,5 @@ local Rust receiver. A changed hash, a concurrent confirmation or a missing
 witness falls back to the native snapshot read. Empty resources, failed watches
 and receiver shutdown release the witness. The local reception probe covers
 concurrent reads, independent confirmation and replacement.
+
+Prism obtains registry v1 scene IDs from `SceneSourceLibrary.listSceneIds()`. The snapshot uses the same in-memory authorization index as exact-version reads. A new session starts empty and revocation immediately clears the list.

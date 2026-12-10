@@ -133,6 +133,7 @@ it("synchronizes every accessible page, reuses unchanged bytes, replaces/prunes 
     failures: [],
     truncated: false,
   });
+  expect(library.listSceneIds().sort()).toEqual([...sources.keys()].sort());
   expect(remote.count()).toBe(75);
   const first = sources.get("scene-0")!;
   const bytes = await library.read(first.sceneId, first.sceneVersion);
@@ -169,6 +170,7 @@ it("synchronizes every accessible page, reuses unchanged bytes, replaces/prunes 
     (await readdir(join(root, namespace))).filter((n) => n.endsWith(".scene")),
   ).toHaveLength(74);
   library.revoke();
+  expect(library.listSceneIds()).toEqual([]);
   expect(await library.read(second.sceneId, second.sceneVersion)).toBeNull();
 });
 it("cancels incomplete passes without publishing an authorization index", async () => {
