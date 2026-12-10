@@ -42,10 +42,7 @@ function lsmlJson(sceneId: string, sceneVersion: string): string {
 type Route = { status: number; body: Uint8Array | string } | Error | "hang";
 
 /** Fake fetch: exact-URL routes, records calls, `hang` never settles. */
-function fakeFetch(
-  routes: Map<string, Route>,
-  calls: string[],
-): typeof fetch {
+function fakeFetch(routes: Map<string, Route>, calls: string[]): typeof fetch {
   return (async (input: string | URL) => {
     const url = String(input);
     calls.push(url);
@@ -114,10 +111,7 @@ describe("prismSceneResolver (decision A)", () => {
         errors,
       ),
     );
-    const document = await resolve(
-      delivery.sceneId,
-      delivery.sceneVersion,
-    );
+    const document = await resolve(delivery.sceneId, delivery.sceneVersion);
     expect(document?.scene_id).toBe(delivery.sceneId);
     expect(document?.scene_version).toBe(delivery.sceneVersion);
     expect(errors).toHaveLength(0);
@@ -163,10 +157,7 @@ describe("prismSceneResolver (decision A)", () => {
     const resolve = prismSceneResolver(
       config(
         new Map([
-          [
-            sceneUrl("native-burst", version),
-            { status: 500, body: "boom" },
-          ],
+          [sceneUrl("native-burst", version), { status: 500, body: "boom" }],
         ]),
         calls,
         errors,
@@ -207,12 +198,7 @@ describe("prismSceneResolver (decision A)", () => {
     const errors: PrismSceneSourceErrorReport[] = [];
     const resolve = prismSceneResolver(
       config(
-        new Map([
-          [
-            sceneUrl("native-burst", version),
-            "hang",
-          ],
-        ]),
+        new Map([[sceneUrl("native-burst", version), "hang"]]),
         calls,
         errors,
         { timeoutMs: 10 },
@@ -288,9 +274,7 @@ describe("prismSceneResolver (decision A)", () => {
     expect((await resolve("native-burst", version))?.scene_id).toBe(
       "native-burst",
     );
-    expect(calls).toEqual([
-      sceneUrl("native-burst", version),
-    ]);
+    expect(calls).toEqual([sceneUrl("native-burst", version)]);
   });
 
   it("default timeout is 5 s", () => {
@@ -411,4 +395,28 @@ describe("fetchPrismRegistry (decision A)", () => {
       ),
     ).rejects.toThrow("PRISM_REGISTRY_UNAVAILABLE");
   });
+});
+
+it("bounds an interrupted response body for both the registry and a scene", async () => {
+  const config: PrismSceneSourceConfig = {
+    baseUrl: "http://127.0.0.1",
+    timeoutMs: 30,
+    fetchImpl: async (_url, init) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(Uint8Array.of(123));
+            init?.signal?.addEventListener(
+              "abort",
+              () => controller.error(new Error("aborted")),
+              { once: true },
+            );
+          },
+        }),
+      ),
+  };
+  await expect(fetchPrismRegistry(config)).rejects.toThrow(
+    "PRISM_REGISTRY_UNAVAILABLE",
+  );
+  expect(await prismSceneResolver(config)("native-burst", version)).toBeNull();
 });

@@ -4,8 +4,9 @@
 > `Anaïs-Recherche-solar-m8-sceneresolver` (chantier 6/9). Décision A
 > tranchée par Mathias 2026-12-10 15:38 CET (« Go tout traiter ») :
 > Prism fournit le registre des scènes ET les bundles par `scene_id`.
-> Côté Prism, les deux endpoints ci-dessous restent à servir ; côté
-> Solar, l'adaptateur existe et est testé. Le consommateur
+> La bibliothèque Solar expose les identifiants des scènes de la session via
+> `SceneSourceLibrary.listSceneIds()`. Les réponses HTTP du contrat ci-dessous
+> appartiennent au serveur de scènes Prism. Le consommateur
 > `orion/state` → scène reste NON auto-démarré.**
 
 ## 1. Rôle

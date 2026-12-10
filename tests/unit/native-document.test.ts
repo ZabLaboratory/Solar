@@ -61,10 +61,10 @@ describe("native Merkle hash compatibility", () => {
     );
   });
   it("rounds big integers to the nearest float64 before hashing (D-9 rule 5)", () => {
-    expect(nativeTreeHash({ v: 9007199254740993 })).toBe(
+    expect(nativeTreeHash({ v: Number("9007199254740993") })).toBe(
       nativeTreeHash({ v: 9007199254740992 }),
     );
-    expect(nativeTreeHash({ v: 1234567890123456789 })).toBe(
+    expect(nativeTreeHash({ v: Number("1234567890123456789") })).toBe(
       nativeTreeHash({ v: 1234567890123456800 }),
     );
   });

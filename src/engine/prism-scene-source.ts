@@ -1,9 +1,6 @@
 import { unzipSync } from "fflate";
 import { decodeSceneSource, verifySceneSourceCapsule } from "../scenes/cache";
-import {
-  requireLSML,
-  type LSMLDocument,
-} from "../scenes/native-document";
+import { requireLSML, type LSMLDocument } from "../scenes/native-document";
 import type { TrustStore } from "../scenes/signed-capsule";
 import {
   validateRegistry,
@@ -108,11 +105,17 @@ function errorMessage(error: unknown): string {
   return String(error instanceof Error ? error.message : error);
 }
 
+interface PrismResponse {
+  ok: boolean;
+  status: number;
+  bytes: Uint8Array;
+}
+
 async function fetchWithTimeout(
   fetchImpl: typeof fetch,
   url: string,
   timeoutMs: number,
-): Promise<Response> {
+): Promise<PrismResponse> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -123,7 +126,25 @@ async function fetchWithTimeout(
   });
   try {
     return await Promise.race([
-      fetchImpl(url, { signal: controller.signal }),
+      fetchImpl(url, { signal: controller.signal, redirect: "error" }).then(
+        async (response) => {
+          if (!response.ok) {
+            void response.body?.cancel().catch(() => {});
+            return {
+              ok: false,
+              status: response.status,
+              bytes: new Uint8Array(),
+            };
+          }
+          // A server can send headers before its connection stalls. Keep the
+          // same deadline until the complete registry or scene has arrived.
+          return {
+            ok: true,
+            status: response.status,
+            bytes: new Uint8Array(await response.arrayBuffer()),
+          };
+        },
+      ),
       timeout,
     ]);
   } finally {
@@ -146,10 +167,7 @@ async function decodePrismBundle(
 ): Promise<LSMLDocument | null> {
   try {
     const delivery = decodeSceneSource(bytes);
-    if (
-      delivery.sceneId !== sceneId ||
-      delivery.sceneVersion !== sceneVersion
-    )
+    if (delivery.sceneId !== sceneId || delivery.sceneVersion !== sceneVersion)
       return null;
     if (capsuleTrustStore)
       await verifySceneSourceCapsule(delivery, capsuleTrustStore);
@@ -158,9 +176,7 @@ async function decodePrismBundle(
         ? delivery.data
         : unzipSync(delivery.data)["scene.lsml"];
     if (!raw) return null;
-    const document = requireLSML(
-      JSON.parse(new TextDecoder().decode(raw)),
-    );
+    const document = requireLSML(JSON.parse(new TextDecoder().decode(raw)));
     if (
       document.scene_id !== sceneId ||
       document.scene_version !== sceneVersion
@@ -171,9 +187,7 @@ async function decodePrismBundle(
     // Not a delivery — fall through to the raw LSML JSON shape.
   }
   try {
-    const document = requireLSML(
-      JSON.parse(new TextDecoder().decode(bytes)),
-    );
+    const document = requireLSML(JSON.parse(new TextDecoder().decode(bytes)));
     // Raw LSML JSON carries no detached capsule: with a trust store set
     // it cannot verify, so it is refused like an unsigned delivery.
     if (capsuleTrustStore) return null;
@@ -206,7 +220,7 @@ export function prismSceneResolver(
   return async (sceneId, sceneVersion) => {
     if (!sceneVersion) return null;
     const url = `${base}${scenesPath}/${encodeURIComponent(sceneId)}?version=${encodeURIComponent(sceneVersion)}`;
-    let response: Response;
+    let response: PrismResponse;
     try {
       response = await fetchWithTimeout(fetchImpl, url, timeoutMs);
     } catch (error) {
@@ -236,20 +250,8 @@ export function prismSceneResolver(
       });
       return null;
     }
-    let bytes: Uint8Array;
-    try {
-      bytes = new Uint8Array(await response.arrayBuffer());
-    } catch (error) {
-      report(config, {
-        kind: "unavailable",
-        sceneId,
-        sceneVersion,
-        error: errorMessage(error),
-      });
-      return null;
-    }
     const document = await decodePrismBundle(
-      bytes,
+      response.bytes,
       sceneId,
       sceneVersion,
       config.capsuleTrustStore,
@@ -275,13 +277,11 @@ export async function fetchPrismRegistry(
   const fetchImpl = config.fetchImpl ?? globalThis.fetch;
   const timeoutMs = config.timeoutMs ?? DEFAULT_PRISM_SCENE_TIMEOUT_MS;
   const url = `${trimBaseUrl(config.baseUrl)}${config.registryPath ?? "/scene-registry"}`;
-  let response: Response;
+  let response: PrismResponse;
   try {
     response = await fetchWithTimeout(fetchImpl, url, timeoutMs);
   } catch (error) {
-    throw new Error(
-      `PRISM_REGISTRY_UNAVAILABLE: ${errorMessage(error)}`,
-    );
+    throw new Error(`PRISM_REGISTRY_UNAVAILABLE: ${errorMessage(error)}`);
   }
   if (!response.ok)
     throw new Error(
@@ -289,9 +289,7 @@ export async function fetchPrismRegistry(
     );
   let registry: unknown;
   try {
-    registry = JSON.parse(
-      new TextDecoder().decode(new Uint8Array(await response.arrayBuffer())),
-    );
+    registry = JSON.parse(new TextDecoder().decode(response.bytes));
   } catch {
     throw new Error(
       "ORION_SCENE_REGISTRY_INVALID: Prism registry is not valid JSON",

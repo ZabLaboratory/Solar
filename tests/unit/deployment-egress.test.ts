@@ -43,8 +43,17 @@ describe("deployment egress deny-all (B2)", () => {
     expect(unknown).toEqual([]);
   });
 
-  it("isolated probe: zero TCP connects succeed under unshare -n", () => {
-    const probe = spawnSync("unshare", ["-n", process.execPath, join(ROOT, "scripts/check-deployment-egress.mjs"), "--isolated"], {
+  it.runIf(process.platform === "linux")("isolated probe: zero TCP connects succeed under unshare -n", () => {
+    const script = [process.execPath, join(ROOT, "scripts/check-deployment-egress.mjs"), "--isolated"];
+    const uid = process.getuid!(), gid = process.getgid!();
+    // A hosted runner grants sudo for namespace setup. Run the actual probe
+    // inside that namespace with the original user and group.
+    const hosted = process.env.GITHUB_ACTIONS === "true" && uid !== 0;
+    const command = hosted ? "sudo" : "unshare";
+    const args = hosted
+      ? ["-n", "unshare", "-n", "--", "setpriv", "--reuid", String(uid), "--regid", String(gid), "--clear-groups", ...script]
+      : ["-n", ...script];
+    const probe = spawnSync(command, args, {
       encoding: "utf8",
       timeout: 30000,
     });

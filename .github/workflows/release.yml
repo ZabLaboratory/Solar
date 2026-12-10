@@ -42,13 +42,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:bundle
-      # Both binaries came from the same successful LSDP-native CI commit.
+      # Both pinned binaries are built from the same LSDP-native source revision.
       # The public staging release is immutable input; digest drift fails closed.
       - name: Fetch and package pinned native receiver binaries
         run: |
           set -eu
-          native_tag=native-lsdp-24c0517
-          native_revision=24c051785a178f5b514b9d2e21a6c44ba6c978d1
+          native_tag=native-lsdp-bfce1028
+          native_revision=bfce102897a9d147ec4d7bc05fd8f0b0a46bc933
           mkdir -p native-input
           curl --fail --location --retry 3 --silent --show-error \
             "https://github.com/ZabLaboratory/Solar/releases/download/$native_tag/lsdpd-win32-x64.exe" \
@@ -57,12 +57,13 @@ jobs:
             "https://github.com/ZabLaboratory/Solar/releases/download/$native_tag/lsdpd-linux-x64" \
             -o native-input/lsdpd-linux-x64
           printf '%s  %s\n' \
-            '89d6885f21c123a12a5d51a9177ace039ef92b4f8ef002d57e32c5b5ef3f3676' native-input/lsdpd-win32-x64.exe \
-            'a6c76fdf699a908dedc937e2a34026876ef8352cbeeb1087b4dcb7f8a365204e' native-input/lsdpd-linux-x64 \
+            'd1990cba2a93296a7f47ae09f3f064558019fb868cac186edf9fa27f6bf022e0' native-input/lsdpd-win32-x64.exe \
+            '74b0b0722820609a3ad9ce09ac83ca0a935c907398649f16c3c8d7dd3c5e7f32' native-input/lsdpd-linux-x64 \
             | sha256sum --check
           npm run package:native -- --binary native-input/lsdpd-win32-x64.exe --platform win32-x64 --revision "$native_revision"
           npm run package:native -- --binary native-input/lsdpd-linux-x64 --platform linux-x64 --revision "$native_revision"
           npm run check:native-package -- win32-x64 linux-x64
+          npm run test:native -- --lsdp-bin "$PWD/dist/native/linux-x64/lsdpd"
 
       - name: Resolve version from tag
         id: version
