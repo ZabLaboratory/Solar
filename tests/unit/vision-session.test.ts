@@ -1,3 +1,4 @@
+import { fake } from "../helpers/vision-main-presenter-mock";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   mountVisionScene,
@@ -12,7 +13,6 @@ import type {
   VisionLiveMediaSource,
   VisionPresenterMessage,
 } from "../../src/engine/vision-contracts";
-import { fake } from "../helpers/vision-main-presenter-mock";
 
 const targets: HTMLElement[] = [];
 

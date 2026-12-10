@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { VisionPresenterMessage } from "../../src/engine/vision-contracts";
 
-export const fake = vi.hoisted(() => ({
+export const fake = {
   heldTypes: new Set<string>(),
   held: [] as Array<{ type: string; deliver: () => void }>,
   listeners: [] as Array<
@@ -19,7 +19,7 @@ export const fake = vi.hoisted(() => ({
   composition: null as unknown,
   canvasSizeOverride: null as [number, number] | null,
   refuseNativeMode: false,
-}));
+};
 
 vi.mock("http://localhost:3000/vision/ui/mainpresenter.mjs", () => ({
   createMainThreadPresenter: (canvas: HTMLCanvasElement) => {
