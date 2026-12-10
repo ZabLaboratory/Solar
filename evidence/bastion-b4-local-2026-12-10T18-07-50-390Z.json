@@ -1,0 +1,103 @@
+{
+  "schema": "solar.bastion-b4-local.v1",
+  "result": "PASS_BROKER_DELEGATION_LOCAL",
+  "date": "2026-12-10T18:07:50.390Z",
+  "scope": "local mock replay only — not the real broker (see header)",
+  "contract": {
+    "canvasRef": "zabcanvas.resolved-scene-ref.v1 (Orion internal/attestation/verify.go)",
+    "gateDelegation": "zabgate-auth-context+jws ES256 (ZabGate workload-delegation.md)",
+    "delegationTtlSeconds": 300,
+    "workloadSan": "spiffe://zab/workload/orion/production/orion-1",
+    "locatorPrefix": "/api/v1/scenes/"
+  },
+  "steps": [
+    {
+      "name": "mint-nominal-300s",
+      "status": "PASS",
+      "httpStatus": 200,
+      "jti": "1a26123df6a-027a3e5a-4111-8111-111111111111",
+      "deadlineMinusIat": 300
+    },
+    {
+      "name": "client-verifies-canvas-ref",
+      "status": "PASS",
+      "sceneDigest": "sha256:2c6eefb68bc0dde96fa618cd3cbcc9a40de91ee326987de03c85db46d5335883"
+    },
+    {
+      "name": "canvas-get-once",
+      "status": "PASS",
+      "httpStatus": 200,
+      "envelopeSha256": "sha256:2c6eefb68bc0dde96fa618cd3cbcc9a40de91ee326987de03c85db46d5335883",
+      "canvasCalls": 1
+    },
+    {
+      "name": "canvas-replay-rejected",
+      "status": "PASS",
+      "httpStatus": 409,
+      "code": "DELEGATION_ALREADY_CONSUMED"
+    },
+    {
+      "name": "reconcile-no-extra-get",
+      "status": "PASS",
+      "httpStatus": 200,
+      "canvasCalls": 1,
+      "brokerCanvasGets": 1
+    },
+    {
+      "name": "expiry-then-renewal",
+      "status": "PASS",
+      "expiredStatus": 403,
+      "expiredCode": "DELEGATION_EXPIRED",
+      "renewalStatus": 200
+    },
+    {
+      "name": "tampered-expired-traversal-refs-rejected",
+      "status": "PASS",
+      "tamperedStatus": 403,
+      "expiredStatus": 403,
+      "traversalStatus": 403
+    },
+    {
+      "name": "identity-negatives",
+      "status": "PASS",
+      "wrongSan": {
+        "outcome": "http-403",
+        "code": "WORKLOAD_SAN_MISMATCH"
+      },
+      "noEku": {
+        "outcome": "http-403",
+        "code": "WORKLOAD_EKU_MISSING"
+      },
+      "noCert": {
+        "outcome": "tls-failed",
+        "code": "SELF_SIGNED_CERT_IN_CHAIN"
+      },
+      "plaintextReachable": false,
+      "tlsClientErrors": 2
+    },
+    {
+      "name": "spoofed-header-ignored",
+      "status": "PASS",
+      "httpStatus": 200,
+      "recordedSan": "spiffe://zab/workload/orion/production/orion-1",
+      "spoofedHeadersIgnored": 1
+    },
+    {
+      "name": "revoked-cert-denied",
+      "status": "PASS",
+      "httpStatus": 403,
+      "code": "WORKLOAD_CERTIFICATE_REVOKED"
+    }
+  ],
+  "counters": {
+    "mint": 2,
+    "mintRejected": 5,
+    "canvas": 1,
+    "canvasRejected": 1,
+    "reconcile": 1,
+    "canvasGets": 1,
+    "tlsClientErrors": 2,
+    "spoofedHeadersIgnored": 1
+  },
+  "envelopeSha256": "sha256:2c6eefb68bc0dde96fa618cd3cbcc9a40de91ee326987de03c85db46d5335883"
+}
