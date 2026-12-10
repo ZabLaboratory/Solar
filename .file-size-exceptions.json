@@ -8,8 +8,12 @@
     "reason": "This existing LSDP event owner retains the accepted snapshot, patch and committed-frame boundaries. Composition planning, queued publication, source selection, metrics and errors are extracted; the remaining composition calls are the exact points that bind those actions to the current document. Moving them would introduce a second apply/publish coordinator. The LSDP/2.0 resume wiring (since_sequence pass-through and resync sequence reset) lives at those same binding points. Revisit if the runtime lifecycle is split."
   },
   "src/server/native-server.ts": {
-    "max_lines": 1101,
-    "reason": "The reception server owns the connection, recovery and status lifecycle; the orion/state scene-control wiring (start/stop/restart, recovery-listener registration, status flag) is bound to that lifecycle — a restart must share the live connection, the recovery listeners and the journal. Extracting it would create a second start/stop coordinator shadowing the server. Revisit if the scene-control lifecycle is split from the server."
+    "max_lines": 1113,
+    "reason": "The reception server owns the connection, recovery and status lifecycle; the orion/state scene-control wiring (start/stop/restart, recovery-listener registration, status flag) is bound to that lifecycle — a restart must share the live connection, the recovery listeners and the journal. Extracting it would create a second start/stop coordinator shadowing the server. LSDP/2.0 admission (signed-capsule trust store, Orion scene-control start/stop/restart) added the lines up to 1113. Revisit if the scene-control lifecycle is split from the server."
+  },
+  "tests/unit/orion-scene-control.test.ts": {
+    "max_lines": 1064,
+    "reason": "Single-behavior test file for the Orion scene-control surface (registry, journal, slot projection, apply/swap/patch, admission capsule): the cases share one deterministic-id harness and fixture builders, so splitting by feature would duplicate the harness across files. Revisit if the control surface splits or the harness is extracted."
   },
   "scripts/proof/qualify-repeat-runtime.mjs": {
     "max_lines": 1500,
