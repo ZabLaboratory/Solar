@@ -1,48 +1,48 @@
 {
   "schema": "solar.vision-assets.v1",
   "upstream": "Lumencast/lumencast-vision",
-  "base_revision": "6df746efb087e032d4ca3466cbedfc972e4a2bbf",
-  "source_revision": "776b8ff7c1c64e8083c1ba8b13b227594cc25012",
-  "source_state": "Pinned Vision sources include capture-adjacent paint ownership, nested paint-only isolation and retained composition. The generated assets are identified by the four file digests.",
+  "base_revision": "8a5acab1aeb5e68643b3c6e3746f7dedf4f65ea5",
+  "source_revision": "17470d52e2100613342657337b93458bf9eee3d7",
+  "source_state": "Vision main 8a5acab1 plus the target-scoped ring browser entropy feature required to build signed-capsule dependencies for wasm32-unknown-unknown.",
   "files": {
     "ui/mainpresenter.mjs": {
-      "sha256": "8d22a413bd596c4ead6a7378e7c972264f5358b9fef467efdfaff90e4987cf41",
-      "bytes": 43624
+      "sha256": "11f5b45602e4726723ce27ca9349a049505a153eaf4d77d41616a0bc1b97b6e6",
+      "bytes": 58182
     },
     "ui/fonts.mjs": {
       "sha256": "d49ed45181a8aa714f675aaa24f5439e9547b274d6eba6cd2bb995c981765c5f",
       "bytes": 1977
     },
     "pkg/lumencast_vision_web.js": {
-      "sha256": "e8d87f13c5566d6227a5ac72e6210af88e70f08f052e714a96a138af5dee8e80",
-      "bytes": 157228
+      "sha256": "fad1ff3a067ee2463404bfe8b2c25fd8dad526c03201813e3787393a601a164d",
+      "bytes": 161307
     },
     "pkg/lumencast_vision_web_bg.wasm": {
-      "sha256": "5cfc0819c0f3143d9b9e6d0657fb0d2213db27ef152bbc4395da06ac6b3434ea",
-      "bytes": 10635948
+      "sha256": "e46dc8d24849fcc16accbe6f7d1740e5d3f072bb742b4550ebca3d4288729dec",
+      "bytes": 10734478
     }
   },
   "source_provenance": {
     "repository": "Lumencast/lumencast-vision",
-    "engine_branch": "eleven/local-20261019-complete-dev",
-    "engine_base": "6df746efb087e032d4ca3466cbedfc972e4a2bbf",
-    "engine_commit": "776b8ff7c1c64e8083c1ba8b13b227594cc25012",
-    "engine_tree": "7a795c2333c340f54f4fe61b726805ac51b0b75b",
+    "engine_branch": "jarvis/local-20261210-solar-embed",
+    "engine_base": "8a5acab1aeb5e68643b3c6e3746f7dedf4f65ea5",
+    "engine_commit": "17470d52e2100613342657337b93458bf9eee3d7",
+    "engine_tree": "1dba2397eaeadb158cc2871ce30121517c51b9ae",
     "build_command": "cargo build --locked -p lumencast-vision-web --target wasm32-unknown-unknown --release; wasm-bindgen 0.2.129 --target web",
-    "source_files": {
-      "crates/vision-web/src/lib.rs": "30f531738da20acb0dad00884d148c47ff49820c",
-      "crates/vision-web/ui/mainpresenter.mjs": "1a72d2fd949d1be41b1c06b91a0c197d29ad18b9",
-      "crates/vision-gpu/src/renderer/contribution.rs": "54f2b0583feb0e8d44fc03e6b69aa4bcae358663",
-      "crates/vision-gpu/src/renderer/contribution/encode.rs": "33ec6b786e78416748d82993025f0ce0fc551c76",
-      "crates/vision-gpu/src/renderer/contribution/draw.rs": "0d5eb955022279e4db9d62a5c9d6dabda9aae1e6",
-      "crates/vision-gpu/src/renderer/tests/contribution/pixels.rs": "c1cedb7bfb89f0a3511b3d4077beb56c3fc35965",
-      "crates/vision-gpu/src/renderer/contribution/owners.rs": "531b77aa92ee61614dd676bad41ca6f076287bda"
+    "toolchain": {
+      "rust": "1.95.0",
+      "wasm_bindgen": "0.2.129",
+      "c_compiler": "wasi-sdk 34.0 Windows clang, target wasm32-unknown-unknown",
+      "wasi_sdk_archive_sha256": "cccb5c323a9b34f0349a9b09e8804a0a7632c68c3310f4b5f437ed57d7e71d8f"
     },
-    "source_evidence": "evidence/local-20261018-empty-capture-contribution/eleven/20261018T111626Z-agent-report.md",
-    "capture_free_evidence": "evidence/local-20261018-empty-capture-contribution/eleven/20261018T103049Z-render-report.json",
-    "intrinsic_measure_evidence": "evidence/local-20261018-image-intrinsic-measure/eleven/20261018T100318Z-agent-report.md",
-    "validation": "40 alternating loads of exact cached scenes in WebGL2 without GPU error; browser contribution proof including capture-free scene and pixel assertions; Vision web build and cargo fmt; Solar build and pin check",
-    "full_vision_lib_test": "not completed: interrupted during 512-PNG dynamic image lifetime test",
-    "paint_owner_base": "9a5774f46c7ab72d25f542019b5c52e453cb52ee"
+    "source_files": {
+      "Cargo.lock": "ee52a35f9fa4b30ef383bf24251bfc7648dca3ea",
+      "crates/vision-source/Cargo.toml": "94dc0829e35faeef5804f70de1a2063f8e8bb53f",
+      "crates/vision-web/src/lib.rs": "ee52b484f3bbf2c99a7f737ac299c62f6a92bdad",
+      "crates/vision-web/ui/mainpresenter.mjs": "fd984d791e0caec0d03f26cab72b42205bdc54ed",
+      "crates/vision-gpu/src/renderer.rs": "270902de083cd116a73c0c98c96361279b413124",
+      "crates/vision-gpu-scene/src/lib.rs": "ec9f98fdf2fb3304cc56cc795df4964a7c86cd21"
+    },
+    "validation": "Solar waits for the final sequenced text group. Product and screen verification receipts are kept under evidence/local-20261210-vision-embarquee."
   }
 }

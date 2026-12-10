@@ -18,18 +18,143 @@ export function selectPresenterProfile(search = "") {
   return new URLSearchParams(search).get("presenter") === "webgl" ? "webgl" : "webgpu";
 }
 
-export function createMainThreadPresenter(canvas, dependencies = {}) {
+const FRAME_INTERVAL_MS = 1000 / 144;
+
+// Keep headroom for the compositor. Increase only after several full,
+// inexpensive batches. A short tail is not evidence that a bigger batch fits.
+export function createTextFrameBudget(fixedLimit) {
+  if (fixedLimit !== undefined && (!Number.isSafeInteger(fixedLimit) || fixedLimit < 1)) {
+    throw new RangeError("maxTextChangesPerFrame must be a positive integer.");
+  }
+  let limit = 4;
+  let cheapFrames = 0;
+  const costBySize = new Map();
+  const lastSample = new Map();
+  let sampleIndex = 0;
+  return {
+    current: () => fixedLimit ?? limit,
+    reset() {
+      limit = 4;
+      cheapFrames = 0;
+      costBySize.clear();
+      lastSample.clear();
+      sampleIndex = 0;
+    },
+    recordRender(count, duration) {
+      if (fixedLimit !== undefined || !Number.isFinite(duration)) return;
+      sampleIndex++;
+      for (const [size, index] of lastSample) {
+        if (sampleIndex - index <= 64) continue;
+        costBySize.delete(size);
+        lastSample.delete(size);
+      }
+      lastSample.set(count, sampleIndex);
+      const recent = costBySize.get(count) ?? [];
+      if (recent.length === 16) recent.shift();
+      recent.push(duration);
+      costBySize.set(count, recent);
+    },
+    forFrame(remaining, admissionMs) {
+      const ceiling = Math.min(fixedLimit ?? limit, remaining);
+      if (fixedLimit !== undefined || admissionMs <= 0 || !costBySize.size) return ceiling;
+      const available = FRAME_INTERVAL_MS * 0.90 - admissionMs;
+      if (available <= 0) return 1;
+      let fit = 0, fitCost = 0, highestSampled = 0;
+      for (const [size, recent] of costBySize) {
+        if (size > ceiling) continue;
+        highestSampled = Math.max(highestSampled, size);
+        const sorted = [...recent].sort((a, b) => a - b);
+        const upperCost = sorted[Math.ceil(sorted.length * 0.90) - 1];
+        if (upperCost <= available && size > fit) {
+          fit = size;
+          fitCost = upperCost;
+        }
+      }
+      if (!highestSampled) return ceiling;
+      // Learn the cost of the next larger group when its conservative projected
+      // cost fits. Without a probe, the controller can stay on one forever.
+      const probe = fit + 1;
+      if (fit && probe <= ceiling && !costBySize.has(probe)
+          && costBySize.get(fit).length >= 3 && fitCost * probe / fit <= available * 0.9) {
+        return probe;
+      }
+      return Math.max(1, fit);
+    },
+    observe(count, elapsedMs) {
+      if (fixedLimit !== undefined || !count || !Number.isFinite(elapsedMs)) return;
+      if (elapsedMs >= FRAME_INTERVAL_MS * 0.9) {
+        limit = Math.max(1, Math.min(limit, Math.floor(count * FRAME_INTERVAL_MS * 0.80 / elapsedMs)));
+        cheapFrames = 0;
+      } else if (count === limit && elapsedMs < FRAME_INTERVAL_MS * 0.75) {
+        if (++cheapFrames >= 3) {
+          limit += 1;
+          cheapFrames = 0;
+        }
+      } else if (count === limit) {
+        cheapFrames = 0;
+      }
+    },
+  };
+}
+
+export function createMainThreadPresenter(canvas, dependencies = {}, { confirmPatchTextures = false, confirmInitialTexture = false, maxTextChangesPerFrame } = {}) {
   const fetchResource = dependencies.fetch ?? ((...args) => globalThis.fetch(...args));
   const loadWasm = dependencies.loadWasm ?? (() => import("/pkg/lumencast_vision_web.js"));
   const createBitmap = dependencies.createImageBitmap ?? ((...args) => globalThis.createImageBitmap(...args));
   const BlobType = dependencies.Blob ?? globalThis.Blob;
   const clock = dependencies.performance ?? globalThis.performance;
+  const hostEvents = dependencies.hostEvents ?? globalThis;
 
   const listeners = new Map();
   let engine = null;
   let latestSize = null;
   let lastSequence = -1;
   let queue = Promise.resolve();
+  // FIFO patch promises alone can drain a burst in a single microtask checkpoint.
+  // Leave a presentation opportunity between queued, indivisible scene transactions.
+  const textBudget = createTextFrameBudget(maxTextChangesPerFrame);
+  let gpuTimer = null;
+  let timedGroup = null;
+  let groupsSinceGpuSample = 8;
+  let previousPatchStart = 0;
+  const patchTurns = createPatchTurns();
+  const nextTask = dependencies.nextPatchTask ?? patchTurns.next;
+  const waitForTextSlot = dependencies.waitForTextSlot ?? (async (deadline) => {
+    // Let the browser and the compositor work while waiting for the next
+    // absolute slot. Timers coarse-sleep; posted tasks cover the fractional ms.
+    let remaining = deadline - clock.now();
+    if (remaining > 1) await new Promise(resolve => setTimeout(resolve, Math.floor(remaining - 1)));
+    while (!disposed && !contextLost && clock.now() < deadline) await nextTask();
+  });
+  let nextTextSlot = null;
+  let sourceInterval = FRAME_INTERVAL_MS;
+  let queueReportExpires = -Infinity;
+
+  // The host samples its FIFO outside the paint callback. A shallow queue
+  // needs source headroom to replenish it after a delayed Chromium capture.
+  function setTextureQueueState(state) {
+    if (disposed || contextLost || !state) return false;
+    const { capacity, queued, desired, outputHz } = state;
+    if (outputHz !== 144 || ![capacity, queued, desired].every(Number.isSafeInteger) ||
+        desired < 1 || desired >= capacity || queued < 0 || queued > capacity) return false;
+    const error = Math.max(-1, Math.min(1, (desired - queued) / desired));
+    sourceInterval = FRAME_INTERVAL_MS / (1 + 0.06 * error);
+    queueReportExpires = clock.now() + 250;
+    return true;
+  }
+  function onTextureQueue(event) {
+    const state = event?.detail;
+    if (state?.schema !== "pulsar.vision-texture-queue.v1") return;
+    if (state.enabled !== true || ("active" in state && state.active !== true)) {
+      sourceInterval = FRAME_INTERVAL_MS;
+      queueReportExpires = -Infinity;
+      return;
+    }
+    setTextureQueueState(state);
+  }
+  let queuedPatches = 0;
+  let yieldBeforePatch = false;
+  const waitForPaint = dependencies.waitForPaint ?? waitForPresentationOpportunity;
   let hasSubmittedFrame = false;
   let sceneLoaded = false;
   let nativeCompositionMode = false;
@@ -37,6 +162,48 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
   let generation = 0;
   let context = null;
   let contextLost = false;
+  let presentationId = 0;
+  let pendingTexture = null;
+
+  function releaseTexture() {
+    pendingTexture?.release();
+    pendingTexture = null;
+  }
+
+  function acknowledgeTexture(id) {
+    if (!pendingTexture || pendingTexture.id !== id) return false;
+    const sample = pendingTexture.sample;
+    if (sample) textBudget.observe(sample.count, clock.now() - sample.startedAt);
+    releaseTexture();
+    return true;
+  }
+
+  function discardGpuSample() {
+    if (timedGroup) context.deleteQuery(timedGroup.query);
+    timedGroup = null;
+  }
+
+  function sampleGpuBeforeRender(count) {
+    if (!gpuTimer || !count || confirmPatchTextures || maxTextChangesPerFrame !== undefined) return null;
+    if (++groupsSinceGpuSample < 8) return null;
+    if (timedGroup) {
+      if (context.getParameter(gpuTimer.GPU_DISJOINT_EXT)) discardGpuSample();
+      else if (context.getQueryParameter(timedGroup.query, context.QUERY_RESULT_AVAILABLE)) {
+        const gpuMs = context.getQueryParameter(timedGroup.query, context.QUERY_RESULT) / 1e6;
+        // A fast GPU result cannot cancel CPU or consumer pressure. A slow
+        // one can lower the next limit even when command submission was cheap.
+        if (gpuMs >= FRAME_INTERVAL_MS * 0.9) textBudget.observe(timedGroup.count, gpuMs);
+        discardGpuSample();
+      } else return null;
+    }
+    if (context.getQuery(gpuTimer.TIME_ELAPSED_EXT, context.CURRENT_QUERY)) return null;
+    const query = context.createQuery();
+    if (query) {
+      groupsSinceGpuSample = 0;
+      context.beginQuery(gpuTimer.TIME_ELAPSED_EXT, query);
+    }
+    return query;
+  }
   let restoring = false;
   let restoreEpoch = 0;
   let initialRequest = null;
@@ -51,6 +218,10 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
   function onContextLost(event) {
     if (disposed) return;
     event.preventDefault();
+    queueReportExpires = -Infinity;
+    releaseTexture();
+    timedGroup = null;
+    gpuTimer = null;
     contextLost = true;
     restoreEpoch += 1;
     emit({ type: "context-lost", seq: Math.max(0, lastSequence), phase: "context", message: "GPU context lost; accepted state is retained." });
@@ -80,6 +251,7 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
         ensureActive(ticket);
         if (epoch !== restoreEpoch || context?.isContextLost?.()) throw new Error("GPU context was lost again during image restoration.");
         contextLost = false;
+        gpuTimer = context?.getExtension?.("EXT_disjoint_timer_query_webgl2");
         if (sceneLoaded) await submit(Math.max(0, lastAppliedSequence), size, {}, ticket);
       } else {
         contextLost = false;
@@ -96,6 +268,7 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
 
   canvas?.addEventListener?.("webglcontextlost", onContextLost);
   canvas?.addEventListener?.("webglcontextrestored", onContextRestored);
+  hostEvents?.addEventListener?.("visionTextureQueue", onTextureQueue);
 
   function emit(message) {
     if (disposed) return;
@@ -149,7 +322,27 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
 
     const ticket = generation;
     if (request.type === "init" || request.type === "init-empty") initialRequest = request;
-    queue = queue.then(() => handle(request, receipt, ticket)).catch((error) => {
+    const isPatch = request.type === "patch";
+    if (isPatch) queuedPatches += 1;
+    queue = queue.then(async () => {
+      if (!isPatch) return handle(request, receipt, ticket);
+      try {
+        ensureActive(ticket);
+        if (yieldBeforePatch && !contextLost && !confirmPatchTextures && !engine?.apply_patch_sequenced) {
+          await waitForPaint(Math.max(0, FRAME_INTERVAL_MS - elapsedSince(previousPatchStart)));
+        } else {
+          // A single patch can still hide a backlog in the browser's IPC/task
+          // queue. Receive it cheaply, then mutate in a separate browser task.
+          await nextTask();
+        }
+        ensureActive(ticket);
+        previousPatchStart = clock.now();
+        return await handle(request, { ...receipt, patchQueueMs: elapsedSince(receivedAt) }, ticket);
+      } finally {
+        queuedPatches -= 1;
+        yieldBeforePatch = queuedPatches > 0;
+      }
+    }).catch((error) => {
       postError(request.seq, error?.phase ?? request.type, error, error?.timing ?? receipt);
     });
   }
@@ -191,6 +384,7 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
     if (request.type === "clear-scene") {
       if (typeof engine.clear_scene !== "function") throw new Error("Rust engine cannot release its scene.");
       engine.clear_scene();
+      if (pendingTexture?.initial) releaseTexture();
       sceneLoaded = false;
       uploadedAssets.clear();
       hasSubmittedFrame = false;
@@ -237,6 +431,7 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
     if (!context) {
       throw withContext(new Error("This browser cannot create the requested WebGL2 canvas context."), "init", receipt);
     }
+    gpuTimer = context.getExtension?.("EXT_disjoint_timer_query_webgl2");
 
     const actualAttributes = typeof context.getContextAttributes === "function"
       ? context.getContextAttributes()
@@ -316,7 +511,7 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
     });
 
     try {
-      await submit(request.seq, latestSize, receipt, ticket);
+      await submit(request.seq, latestSize, receipt, ticket, confirmInitialTexture);
     } catch (error) {
       throw withContext(error, "init", error?.timing ?? receipt);
     }
@@ -367,6 +562,9 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
         await engine.load_scene(request.packageBytes, request.fonts);
       }
     }
+    if (pendingTexture?.initial) releaseTexture();
+    textBudget.reset();
+    nextTextSlot = null;
     sceneLoaded = true;
     ensureActive(ticket);
     hasSubmittedFrame = false;
@@ -381,7 +579,7 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
     const timing = { ...receipt, sceneLoadMs, assetDecodeUploadMs: elapsedSince(assetStartedAt) };
     emit({ type: "ready", seq: request.seq, info, mediaSources: readMediaSources(engine),
       width: latestSize.width, height: latestSize.height, sceneBytes: request.packageBytes.byteLength, timing });
-    await submit(request.seq, latestSize, timing, ticket);
+    await submit(request.seq, latestSize, timing, ticket, confirmInitialTexture);
   }
 
   async function registerRequiredImages(candidate, { Blob: BlobClass, createImageBitmap: decodeBitmap }, checkContext = () => {}) {
@@ -494,7 +692,11 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
     try {
       if (request.frames !== undefined) await stageLiveFrames(request.frames, ticket);
       await registerPatchImages(request.images, ticket);
-      rawMetadata = await engine.apply_patch(request.patchJson);
+      const sequenced = !contextLost && !nativeCompositionMode && !request.frames?.length && !request.images?.length
+        && typeof engine.apply_patch_sequenced === "function" && typeof engine.advance_patch_presentation === "function";
+      rawMetadata = sequenced
+        ? await engine.apply_patch_sequenced(request.patchJson)
+        : await engine.apply_patch(request.patchJson);
       ensureActive(ticket);
       syncUploadedAssets(engine);
     } catch (error) {
@@ -524,9 +726,67 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
     });
 
     if (!latestSize) return;
+    const total = metadata.presentationNodes ?? 0;
     try {
-      await submit(request.seq, latestSize, patchTiming, ticket);
+      if (!Number.isSafeInteger(total) || total < 0) throw new Error("Invalid text presentation count.");
+      if (total === 0) {
+        await submit(request.seq, latestSize, patchTiming, ticket, confirmPatchTextures);
+        return;
+      }
+      let remaining = total;
+      let step = 0;
+      while (remaining > 0) {
+        if (pendingTexture) await pendingTexture.ready;
+        const now = clock.now();
+        const prepareAhead = !confirmPatchTextures && typeof engine?.prepare_text_frame === "function"
+          && typeof engine.present_text_frame === "function";
+        if (step > 0 && prepareAhead) await nextTask();
+        ensureActive(ticket);
+        const interval = prepareAhead && now < queueReportExpires ? sourceInterval : FRAME_INTERVAL_MS;
+        if (nextTextSlot === null || nextTextSlot < now - FRAME_INTERVAL_MS) {
+          nextTextSlot = now + (prepareAhead ? interval : 0);
+        }
+        if (!prepareAhead && !contextLost && nextTextSlot > now) await waitForTextSlot(nextTextSlot);
+        ensureActive(ticket);
+        if (contextLost) {
+          await submit(request.seq, latestSize, patchTiming, ticket);
+          return;
+        }
+        const startedAt = clock.now();
+        const slot = nextTextSlot;
+        if (!prepareAhead) nextTextSlot = Math.max(slot + FRAME_INTERVAL_MS, startedAt + FRAME_INTERVAL_MS * 0.75);
+        if (step > 0) previousPatchStart = startedAt;
+        const admissionMs = step === 0 ? engineApplyCallMs : 0;
+        const elapsedSlotMs = prepareAhead ? Math.max(0, FRAME_INTERVAL_MS - (slot - startedAt)) : 0;
+        const limit = textBudget.forFrame(remaining, Math.max(admissionMs, elapsedSlotMs));
+        const next = engine.advance_patch_presentation(limit);
+        if (!Number.isSafeInteger(next) || next < 0 || next >= remaining || remaining - next > limit) {
+          throw new Error("Rust did not advance the text presentation within its budget.");
+        }
+        const count = remaining - next;
+        remaining = next;
+        const progress = {
+          step: ++step,
+          changedTextCount: count,
+          presentedTextCount: total - next,
+          totalTextChanges: total,
+          textBudget: limit,
+          finalStep: next === 0,
+        };
+        // The first step also pays for accepting the complete scene transaction.
+        const sample = { count, startedAt: startedAt - (step === 1 ? engineApplyCallMs : 0),
+          presentAt: prepareAhead ? slot : undefined, idleMs: 0 };
+        await submit(request.seq, latestSize, patchTiming, ticket, confirmPatchTextures, progress, sample);
+        if (contextLost) return;
+        if (prepareAhead) nextTextSlot = Math.max(slot + interval, clock.now() + interval * 0.75);
+        const renderMs = Math.max(0, elapsedSince(startedAt) - sample.idleMs);
+        textBudget.recordRender(count, renderMs);
+        if (!confirmPatchTextures) textBudget.observe(count, renderMs);
+      }
     } catch (error) {
+      if (isActive(ticket) && !contextLost && total > 0) {
+        engine.advance_patch_presentation(total);
+      }
       throw withContext(error, "patch", error?.timing ?? patchTiming);
     }
   }
@@ -581,13 +841,20 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
     }
   }
 
-  async function submit(seq, size, timing, ticket) {
+  async function submit(seq, size, timing, ticket, requestTextureReceipt = false, progress, sample) {
+    // The following transaction may prepare its scene while the consumer copies
+    // this texture. Only the next write to the visible surface waits for credit.
+    if (pendingTexture) {
+      await pendingTexture.ready;
+      ensureActive(ticket);
+    }
     if (contextLost || context?.isContextLost?.()) {
       contextLost = true;
       emit({ type: "frame-deferred", seq, phase: "context", timing, message: "State accepted; rendering awaits GPU context restoration." });
       return;
     }
     const info = readEngineInfo(engine);
+    const query = sampleGpuBeforeRender(sample?.count);
     const startedAt = clock.now();
     let rawStats;
     let composition = null;
@@ -599,15 +866,35 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
         composition = await engine.render_contribution_atlas_to_canvas(size.width, size.height);
         validateNativeCompositionReceipt(composition, size);
         rawStats = composition.stats;
+      } else if (sample?.presentAt !== undefined) {
+        engine.prepare_text_frame(size.width, size.height);
       } else {
         rawStats = await engine.render(size.width, size.height);
       }
       ensureActive(ticket);
     } catch (error) {
       throw withContext(error, "render", { ...timing, gpuSubmitCallMs: elapsedSince(startedAt) });
+    } finally {
+      if (query && !contextLost && !context?.isContextLost?.()) {
+        context.endQuery(gpuTimer.TIME_ELAPSED_EXT);
+        timedGroup = { query, count: sample.count };
+        if (disposed) discardGpuSample();
+      }
     }
 
-    const gpuSubmitCallMs = elapsedSince(startedAt);
+    if (sample?.presentAt !== undefined) {
+      const beforeWait = clock.now();
+      try {
+        if (sample.presentAt > beforeWait) await waitForTextSlot(sample.presentAt);
+        else await nextTask();
+        ensureActive(ticket);
+        sample.idleMs = elapsedSince(beforeWait);
+        if (!contextLost && !context?.isContextLost?.()) rawStats = engine.present_text_frame();
+      } finally {
+        if (rawStats === undefined) engine?.discard_prepared_text_frame?.();
+      }
+    }
+    const gpuSubmitCallMs = Math.max(0, elapsedSince(startedAt) - (sample?.idleMs ?? 0));
     if (contextLost || context?.isContextLost?.()) {
       contextLost = true;
       emit({ type: "frame-deferred", seq, phase: "context", timing, message: "GPU context interrupted the submission." });
@@ -624,8 +911,15 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
       throw withContext(error, "render", { ...timing, gpuSubmitCallMs });
     }
 
+    if (requestTextureReceipt) {
+      let release;
+      const ready = new Promise(resolve => { release = resolve; });
+      pendingTexture = { id: ++presentationId, ready, release, sample, initial: !hasSubmittedFrame };
+    }
     emit({
       type: "frame-submitted",
+      ...progress,
+      ...(requestTextureReceipt ? { presentationId } : {}),
       seq,
       width: size.width,
       height: size.height,
@@ -648,6 +942,9 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
   function terminate() {
     if (disposed) return;
     disposed = true;
+    patchTurns.close();
+    discardGpuSample();
+    releaseTexture();
     generation += 1;
     const ownedEngine = engine;
     engine = null;
@@ -658,6 +955,7 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
     queue = queue.catch(() => {}).then(() => ownedEngine?.free?.());
     canvas?.removeEventListener?.("webglcontextlost", onContextLost);
     canvas?.removeEventListener?.("webglcontextrestored", onContextRestored);
+    hostEvents?.removeEventListener?.("visionTextureQueue", onTextureQueue);
     packageBytes = null;
     fontBytes = null;
     initialRequest = null;
@@ -665,10 +963,58 @@ export function createMainThreadPresenter(canvas, dependencies = {}) {
 
   return {
     addEventListener,
+    acknowledgeTexture,
+    setTextureQueueState,
     postMessage,
     terminate,
     flush: () => queue,
   };
+}
+
+function createPatchTurns() {
+  let port;
+  let resume;
+  function wake() {
+    const pending = resume;
+    resume = null;
+    pending?.();
+  }
+  return {
+    next() {
+      if (!port) {
+        port = new MessageChannel();
+        port.port1.onmessage = wake;
+      }
+      return new Promise(resolve => {
+        resume = resolve;
+        port.port2.postMessage(null);
+      });
+    },
+    close() {
+      port?.port1.close();
+      port?.port2.close();
+      wake();
+    },
+  };
+}
+
+// Offscreen or background hosts can suspend animation callbacks. The watchdog
+// still yields a browser task and keeps admitted updates moving in FIFO order.
+function waitForPresentationOpportunity(remainingMs) {
+  return new Promise(resolve => {
+    if (typeof globalThis.requestAnimationFrame !== "function") {
+      setTimeout(resolve, remainingMs);
+      return;
+    }
+    const timer = setTimeout(() => {
+      globalThis.cancelAnimationFrame(frame);
+      resolve();
+    }, remainingMs);
+    const frame = globalThis.requestAnimationFrame(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 async function fetchRequired(url, label, fetcher) {

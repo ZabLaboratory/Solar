@@ -1,0 +1,72 @@
+{
+  "objective": "Embed rebuilt Vision main plus its minimal browser dependency fix in Solar and retain final text transaction completion.",
+  "actor": "/root/solar_bundle",
+  "expertise": "code-rust",
+  "qurnel": "integrer",
+  "solar_base": "33a9ecc5f2c28f2c7deb0e99c75a21aace01273a",
+  "vision_main": "8a5acab1aeb5e68643b3c6e3746f7dedf4f65ea5",
+  "vision_commit": "17470d52e2100613342657337b93458bf9eee3d7",
+  "checks": {
+    "solar_tests": {
+      "files": 58,
+      "passed": 636,
+      "failed": 0
+    },
+    "focused_session_frames": 32,
+    "capsule_signature_native": 7,
+    "solar_typecheck": "passed",
+    "eslint_affected": "passed",
+    "solar_build": "passed",
+    "solar_bundle": "passed",
+    "solar_code_map": {
+      "status": "passed",
+      "files": 83
+    },
+    "wasm_module_instantiation_node": "passed",
+    "wasm_import_modules": [
+      "./lumencast_vision_web_bg.js"
+    ]
+  },
+  "diagnostics": {
+    "first_full_test": "635 pass and one Windows temporary directory cleanup ENOTEMPTY in scene-library; isolated retry3/3 and complete retry636/636 passed",
+    "architecture": "existing unused parseTrustStore export in main causes source-usage failure",
+    "documentation": "nine existing link or tool responsibility failures in main; see unversioned docs-check.log"
+  },
+  "build": {
+    "rust": "1.95.0",
+    "wasm_bindgen": "0.2.129",
+    "wasi_sdk": "34.0",
+    "sdk_sha256": "cccb5c323a9b34f0349a9b09e8804a0a7632c68c3310f4b5f437ed57d7e71d8f",
+    "rust_target": "wasm32-unknown-unknown",
+    "native_clang_reason": "ring new signed capsule dependency",
+    "feature_fix": "ring wasm32_unknown_unknown_js enabled only under cfg wasm32; locks js-sys and wasm-bindgen"
+  },
+  "assets": {
+    "ui/mainpresenter.mjs": {
+      "sha256": "11f5b45602e4726723ce27ca9349a049505a153eaf4d77d41616a0bc1b97b6e6",
+      "bytes": 58182
+    },
+    "ui/fonts.mjs": {
+      "sha256": "d49ed45181a8aa714f675aaa24f5439e9547b274d6eba6cd2bb995c981765c5f",
+      "bytes": 1977
+    },
+    "pkg/lumencast_vision_web.js": {
+      "sha256": "fad1ff3a067ee2463404bfe8b2c25fd8dad526c03201813e3787393a601a164d",
+      "bytes": 161307
+    },
+    "pkg/lumencast_vision_web_bg.wasm": {
+      "sha256": "e46dc8d24849fcc16accbe6f7d1740e5d3f072bb742b4550ebca3d4288729dec",
+      "bytes": 10734478
+    }
+  },
+  "raw_logs_local": {
+    "solar_tests_first": "tests-all.log",
+    "solar_tests_final": "tests-all-recheck.log",
+    "solar_build": "build-solar.log",
+    "solar_bundle": "bundle-check.log",
+    "vision_build_initial": "D:\\Documents\\Lumencast\\lumencast-vision\\.worktrees\\jarvis-local-20261210-solar-embed\\build-web.log",
+    "vision_build_js_failure": "D:\\Documents\\Lumencast\\lumencast-vision\\.worktrees\\jarvis-local-20261210-solar-embed\\build-web-clang.log",
+    "vision_build_final": "D:\\Documents\\Lumencast\\lumencast-vision\\.worktrees\\jarvis-local-20261210-solar-embed\\build-web-js.log"
+  },
+  "created_utc": "2026-12-10T15:19:41.892484+00:00"
+}
