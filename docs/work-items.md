@@ -40,7 +40,7 @@
 | W15 | Un seul auteur visible, 0 star / 0 fork ; silence depuis 2026-11-21 (Solar et Vision) | Issues / commits lus 2026-12-08 | Adoption : intégration Prism (W1) d'abord, puis visibilité |
 | W16 | Solar n'avait pas de SECURITY.md | Vérifié 2026-12-08 (404) | **Fait 2026-12-08 :** [security.md](security.md) créé dans ce pass ; reste à nommer un contact de signalement |
 | W17 | READMEs de crates Vision sans tampon de statut | Vérifié 2026-12-08 (5 READMEs) | **Fait 2026-12-08 :** tampon `last verified` ajouté aux 5 READMEs de crates |
-| W18 | [Documentation de Vision](https://github.com/Lumencast/lumencast-vision/tree/8a5acab1aeb5e68643b3c6e3746f7dedf4f65ea5/docs/vision) sans tampon de statut | Vérifié 2026-12-08 (5 fichiers) | **Fait 2026-12-08 :** tampon ajouté aux 5 fichiers |
+| W18 | [Documentation de Vision](https://github.com/Lumencast/lumencast-vision/tree/291bde0c61b64590c27c7c812a0aa9fb57985d67/docs/vision) sans tampon de statut | Vérifié 2026-12-10 : 4 .md avec tampon 2026-12-08 + 2 .json | **Fait 2026-12-08 :** tampon ajouté aux 4 .md ; référence mise à jour 2026-12-10 (Vision main 291bde0c) |
 | W19 | Issue ouverte Solar #5 (CI bundle-size, low, depuis 2026-06-04) | Issues lues 2026-12-08 | Traiter ou fermer avec raison |
 
 ## Fait dans ce pass (2026-12-08)
