@@ -221,6 +221,7 @@ permission caméra physique, la composition CEF Pulsar ou le déploiement.
 - [Maintenance et outils de qualification](scripts/README.md)
 - [Proposition Solar / Vision (sécurité, preuve de rendu, intégration Prism)](PROPOSITION-SOLAR-VISION.md)
 - [Work items vers 20/20](WORK-ITEMS.md)
+- [Reste à faire](docs/RESTE-A-FAIRE.md)
 
 `npm run code:map` régénère l'index dérivé ; `npm run code:check` rejette
 le drift. `npm run code:read -- <path-or-symbol>` et
