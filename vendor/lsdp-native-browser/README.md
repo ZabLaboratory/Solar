@@ -5,11 +5,11 @@ Portable client files and conformance vectors from
 `e695e14f9f664f430ffc2e0e75d083fab88abc7f` (0.0.0-draft.2).
 Apache-2.0; LICENSE is included. The adjacent declaration is Solar-owned.
 
-**Exception (chantier 2/7, 2026-12-09) :** `src/browser.js` is no
+**Exception (chantier 2/7, 2026-12-09) :** `vendor/lsdp-native-browser/src/browser.js` is no
 longer byte-identical to upstream — it sends the frozen HELLO wire
 `lsdp.v2` (D-15) and accepts the transitional HELLO names
 `lsdp/2.0-tcp` / `LSDP-TCP/2.0-draft2` inbound. The other three
-pinned files (`src/error.js`, `src/strict-json.js`,
+pinned files (`vendor/lsdp-native-browser/src/error.js`, `vendor/lsdp-native-browser/src/strict-json.js`,
 `tree-vectors.json`) remain byte-identical to upstream.
 `scripts/check-native-client.mjs` pins the current bytes of all
 four files.
