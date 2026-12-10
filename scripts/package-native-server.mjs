@@ -34,13 +34,23 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
+// D-15 (correction 2026-12-10) : le wire annoncé est `lsdp/2.0-tcp` ;
+// `lsdp.v2`, `draft2` et `LSDP-TCP/2.0-draft2` restent acceptés en entrée
+// pendant la fenêtre D-15 (D15-WINDOW).
+const acceptedWires = [
+  "lsdp/2.0-tcp",
+  "lsdp.v2",
+  "LSDP-TCP/2.0-draft2",
+  "draft2",
+];
+
 if (previous !== undefined) {
   if (
     !previous ||
     typeof previous !== "object" ||
     Array.isArray(previous) ||
     previous.schema !== "solar.native-server.v1" ||
-    previous.wire !== "lsdp.v2" ||
+    !acceptedWires.includes(previous.wire) ||
     !revisionPattern.test(previous.source_revision ?? "") ||
     !previous.binaries ||
     typeof previous.binaries !== "object" ||
@@ -80,7 +90,7 @@ if (previous !== undefined) {
 const target = resolve(root, key, name);
 const manifest = {
   schema: "solar.native-server.v1",
-  wire: "lsdp.v2",
+  wire: "lsdp/2.0-tcp",
   source_revision: values.revision,
   binaries: {
     ...previous?.binaries,

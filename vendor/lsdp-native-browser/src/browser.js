@@ -1,25 +1,33 @@
 import { strictJSON } from "./strict-json.js";
 import { LSDPError, deferred } from "./error.js";
 /**
- * LSDP/2.0 frozen HELLO wire name (D-15, chantier 2/7, 2026-12-09) :
- * valeur unique **`lsdp.v2`** — envoyée dans le HELLO de ce client.
- * La valeur `lsdp/2.0-tcp` de la ligne 139 du §3 de la spec était un
- * erratum (corrigé côté `lumencast-protocol`, branche
- * `Anaïs-Recherche-lsdp-2-wire-d15`) ; D-15, D-1, l'ADR 0001 Accepted,
- * le tableau §2 et le titre du §3 disent tous `lsdp.v2`.
- * D15-WINDOW : le HELLO serveur est accepté sous `lsdp.v2`, sous
- * `lsdp/2.0-tcp` (valeur §3 annoncée par l'ancienne branche du
- * serveur) et sous `LSDP-TCP/2.0-draft2` (déployé) — acceptation
- * transitoire uniquement, retrait = étape 5 du plan de fenêtre
- * (ADR-003). Le sous-protocole `lsdp.v2.draft2` ci-dessous n'est PAS
- * renommé : le `lsdp.v2-ws` gelé est du texte JSON, framing différent
- * du binaire actuel. Renommer sans le client texte-JSON (B1)
- * offrirait un binding que ce client ne sait pas honorer.
+ * LSDP/2.0 HELLO wire name (D-15, correction 2026-12-10, décision
+ * Mathias) : valeur **`lsdp/2.0-tcp`** — envoyée dans le HELLO de ce
+ * client. La valeur `lsdp.v2` (gel du 2026-12-09) est renversée :
+ * `lsdp/2.0-tcp` est le wire TCP, `lsdp.v2-ws` reste le token du
+ * binding WS JSON texte (§4). D15-WINDOW : le HELLO serveur est
+ * accepté sous `lsdp/2.0-tcp`, sous `lsdp.v2`, sous `draft2` et sous
+ * `LSDP-TCP/2.0-draft2` (déployé) — acceptation transitoire
+ * uniquement, retrait = étape 5 du plan de fenêtre (ADR-003).
+ * Le sous-protocole `lsdp.v2.draft2` ci-dessous n'est PAS renommé :
+ * le `lsdp.v2-ws` gelé est du texte JSON, framing différent du
+ * binaire actuel. Renommer sans le client texte-JSON (B1) offrirait
+ * un binding que ce client ne sait pas honorer.
  * Voir docs/adr/ADR-003-lsdp-tcp-only.md.
  */
-export const WIRE = "lsdp.v2";
-export const WIRE_SECTION3 = "lsdp/2.0-tcp";
+export const WIRE = "lsdp/2.0-tcp";
+export const WIRE_PREVIOUS = "lsdp.v2";
 export const WIRE_LEGACY = "LSDP-TCP/2.0-draft2";
+export const WIRE_DRAFT2 = "draft2";
+/** HELLO `wire` names accepted from the server during the D15 window. */
+export function acceptsHelloWire(wire) {
+  return (
+    wire === WIRE ||
+    wire === WIRE_PREVIOUS ||
+    wire === WIRE_LEGACY ||
+    wire === WIRE_DRAFT2
+  );
+}
 const DEFAULT = {
   frameBytes: 65536,
   windowBytes: 1048576,
@@ -176,9 +184,7 @@ export class BrowserLSDP {
       if (this.remote || channel !== 0 || id !== 0n) throw new LSDPError("INVALID_HELLO");
       const hello = strictJSON(decoder.decode(body));
       if (
-        (hello.wire !== WIRE &&
-          hello.wire !== WIRE_SECTION3 &&
-          hello.wire !== WIRE_LEGACY) ||
+        !acceptsHelloWire(hello.wire) ||
         hello.role !== "server" ||
         Object.keys(DEFAULT).some((k) => !Object.hasOwn(hello.limits ?? {}, k))
       )

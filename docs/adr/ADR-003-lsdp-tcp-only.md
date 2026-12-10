@@ -57,15 +57,25 @@ The LSDP/2.0 + LSML 1.2 freeze (`Lumencast/lumencast-protocol`, main
   the unified name of both bindings. Choosing `lsdp/2.0-tcp` would
   have required rewriting D-15, D-1, ADR 0001 and the §2 table;
   choosing `lsdp.v2` touches a single spec line.
+- **Correction D-15 (2026-12-10, décision Mathias).** Le gel ci-dessus
+  est renversé : le wire TCP est **`lsdp/2.0-tcp`**, PAS `lsdp.v2`.
+  `lsdp/2.0-tcp` contient `/`, invalide comme token de sous-protocole
+  WebSocket (RFC 6455) : le token WS reste donc `lsdp.v2-ws` (binding
+  JSON texte §4, B1). En entrée, pendant la fenêtre D-15, `lsdp.v2`,
+  `draft2` et `LSDP-TCP/2.0-draft2` restent acceptés. Solar annonce
+  `lsdp/2.0-tcp` (`NATIVE_WIRE`), le client vendored l'envoie
+  (`WIRE`) et le manifest packagé le porte ; les contrôles de manifest
+  acceptent les noms transitoires en entrée.
 - **What is done.** The vendored browser client
-  (`vendor/lsdp-native-browser/src/browser.js`) **now sends `lsdp.v2`**
-  in its HELLO and accepts the server HELLO under `lsdp.v2`,
-  `lsdp/2.0-tcp` and `LSDP-TCP/2.0-draft2` (transitional `D15-WINDOW`
+  (`vendor/lsdp-native-browser/src/browser.js`) **now sends `lsdp/2.0-tcp`**
+  in its HELLO and accepts the server HELLO under `lsdp/2.0-tcp`,
+  `lsdp.v2`, `draft2` and `LSDP-TCP/2.0-draft2` (transitional `D15-WINDOW`
   acceptance, removal = step 5 below); the negotiated name is retained
   (`this.wire`); the byte pin is updated
-  (`scripts/check-native-client.mjs`). Solar announces `lsdp.v2`
+  (`scripts/check-native-client.mjs`). Solar announces `lsdp/2.0-tcp`
   (`NATIVE_WIRE`, `src/server/native-server.ts`) and requires a
-  packaged manifest `wire: "lsdp.v2"`; `NATIVE_WIRE_V2` (the old §3
+  packaged manifest `wire: "lsdp/2.0-tcp"` (transitional names accepted
+  on input); `NATIVE_WIRE_V2` (the old §3
   name, declared but never used for sending) is removed. The packaging
   scripts (`check-native-package.mjs`, `package-native-server.mjs`)
   and the tooled test fixtures follow the same value.
@@ -81,12 +91,13 @@ The LSDP/2.0 + LSML 1.2 freeze (`Lumencast/lumencast-protocol`, main
   first without breaking the handshake of the other two. The window
   remains a single planned operation, with an end-to-end handshake
   check after each switch:
-  1. The server deploys the `lsdp.v2` announcement (+ transitional
-     `draft2` + `lsdp/2.0-tcp` acceptance) and the `lsdp.v2-ws`
+  1. The server deploys the `lsdp/2.0-tcp` announcement (+ transitional
+     `lsdp.v2` + `draft2` acceptance) and the `lsdp.v2-ws`
      JSON-text endpoint.
   2. The new JSON-text WS client (B1) ships.
   3. Solar switches sending + manifest + pins (this branch).
-  4. Orion migrates its client (this branch, already `lsdp.v2`).
+  4. Orion migrates its client (this branch, via the vendored client,
+     already `lsdp/2.0-tcp`).
   5. Removal of the transitional acceptances (`D15-WINDOW`) on all
      three sides: D-15 then applies strictly (`VERSION_MISMATCH` for
      any other name).

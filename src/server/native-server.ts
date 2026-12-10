@@ -30,18 +30,18 @@ import { ActiveSnapshotHash } from "./active-snapshot-hash";
 import { activeCaptureTranslationGuard } from "../scenes/capture-translation-guard";
 
 /**
- * LSDP/2.0 frozen HELLO wire name (D-15, chantier 2/7, 2026-12-09) :
- * valeur unique **`lsdp.v2`** — le champ HELLO `wire` du binding TCP
- * et le nom du binding sont la même chaîne. La valeur `lsdp/2.0-tcp`
- * de la ligne 139 du §3 de la spec était un erratum (une occurrence,
- * corrigée côté `lumencast-protocol`, branche
- * `Anaïs-Recherche-lsdp-2-wire-d15`) ; D-15, D-1, l'ADR 0001 Accepted,
- * le tableau §2 et le titre du §3 disent tous `lsdp.v2`.
- * Le binaire packagé doit annoncer `lsdp.v2` (`packagedNativeBinary`
- * vérifie `manifest.wire`) : Solar et le binaire basculent ensemble
- * dans la fenêtre coordonnée D-15 — voir ADR-003.
+ * LSDP/2.0 HELLO wire (D-15, correction 2026-12-10) : `lsdp/2.0-tcp`.
+ * `lsdp.v2`, `draft2`, `LSDP-TCP/2.0-draft2` acceptés en entrée
+ * (fenêtre D15-WINDOW). Token WS `lsdp.v2-ws` inchangé. Voir ADR-003.
  */
-export const NATIVE_WIRE = "lsdp.v2";
+export const NATIVE_WIRE = "lsdp/2.0-tcp";
+/** Noms HELLO `wire` acceptés en entrée pendant la fenêtre D-15 (D15-WINDOW). */
+export const NATIVE_WIRE_ACCEPTED = [
+  NATIVE_WIRE,
+  "lsdp.v2",
+  "LSDP-TCP/2.0-draft2",
+  "draft2",
+] as const;
 export interface ReceptionResource {
   type: "solar.lsml/1" | "orion.state/1" | "solar.native-composition/1";
   /** null means no scene has been selected. It is not a renderable fixture. */
@@ -196,7 +196,7 @@ export async function packagedNativeBinary(
   const entry = manifest.binaries?.[key];
   const filename = platform() === "win32" ? "lsdpd.exe" : "lsdpd";
   if (
-    manifest.wire !== NATIVE_WIRE ||
+    !NATIVE_WIRE_ACCEPTED.includes(manifest.wire) ||
     !/^[a-f0-9]{40}$/.test(manifest.source_revision) ||
     entry?.file !== `${key}/${filename}` ||
     !/^[a-f0-9]{64}$/.test(entry.sha256)

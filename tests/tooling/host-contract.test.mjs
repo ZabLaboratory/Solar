@@ -51,7 +51,7 @@ test("release manifest declares the protocol actually packaged with Solar", () =
       join(workspace, "dist", "native", "manifest.json"),
       JSON.stringify({
         schema: "solar.native-server.v1",
-        wire: "lsdp.v2",
+        wire: "lsdp/2.0-tcp",
         source_revision: "fixture",
         binaries: { "win32-x64": {}, "linux-x64": {} },
       }),
