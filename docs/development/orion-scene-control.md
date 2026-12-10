@@ -39,6 +39,11 @@ nulle part.
     `decodeSceneSource` → LSML (JSON direct ou `scene.lsml` dézippé)
     → `requireLSML` + vérification d'identité ; null en cas d'échec
     (fail-closed).
+  - `prismSceneResolver(config)` (décision A, 2026-12-10) : fetch HTTP
+    du bundle exact depuis Prism au moment du switch, timeout 5 s ;
+    `null` en cas d'échec (404 / bundle invalide / Prism indisponible),
+    scène maintenue, consommateur vivant — voir
+    `docs/development/prism-scene-source.md`.
 - **Branchement** : `SolarReceptionServer.startOrionSceneControl(config)`
   / `stopOrionSceneControl()` / `restartOrionSceneControl()` (privé,
   timer 500 ms, garde anti-boucle). **Non auto-démarré** : l'hôte
@@ -46,7 +51,11 @@ nulle part.
   (`ORION_SCENE_CONTROL_RESOURCE_REQUIRED`), une connexion live
   (`LSDP_NOT_READY`), un seul resolver
   (`ORION_SCENE_CONTROL_RESOLVER_AMBIGUOUS`), refuse le double
-  démarrage (`ORION_SCENE_CONTROL_ACTIVE`). Le journal est créé une
+  démarrage (`ORION_SCENE_CONTROL_ACTIVE`). Décision A (2026-12-10) :
+  `startOrionSceneControl({ prism })` récupère le registre depuis
+  Prism et résout chaque bundle depuis Prism
+  (`src/engine/prism-scene-source.ts`,
+  `docs/development/prism-scene-source.md`). Le journal est créé une
   fois et conservé entre redémarrages — sans quoi un redémarrage
   re-appliquerait avec un id déterministe → `ID_REUSED` → arrêt.
   Redémarrage sur déconnexion peer et sur recovery serveur.
@@ -71,12 +80,12 @@ nulle part.
 
 ## Bloqueurs restants (décisions Mathias / architecture)
 
-1. **Q-M8 — source du registre et des bundles (question fermée).**
-   Voir `docs/development/m8-scene-registry.md` §5 : option A (Prism
-   fournit registre + bundles, recommandé), B (bibliothèque Solar
-   synchronisée depuis ZabCanvas), C (registre publié dans
-   `orion/state`). Tant que Q-M8 n'est pas tranchée : pas d'activation
-   en production, pas de registre de production.
+1. **Q-M8 — TRANCHÉE A (2026-12-10).** Prism fournit le registre et
+   les bundles ; adaptateur Solar `prismSceneResolver` /
+   `fetchPrismRegistry` implémenté et testé (chantier 6/9), contrat
+   HTTP dans `docs/development/prism-scene-source.md`. Reste côté
+   Prism : servir les deux endpoints. Preuve e2e contre vrai `lsdpd`
+   + vrai sink Orion toujours à faire.
 2. **Rôle de Prism** : déclencheur des décisions vs Solar exécuteur —
    spécifié comme contrat hôte (`m8-scene-registry.md` §5) ; à
    confirmer explicitement avant d'activer en production.
