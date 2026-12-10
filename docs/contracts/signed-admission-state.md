@@ -13,7 +13,7 @@
 
 ## Ce que Solar fait aujourd'hui
 
-- `requireLSML` (`src/scenes/native-document.ts:25-35`) ne vérifie
+- `requireLSML` (`src/scenes/native-document.ts`, lignes 21–35) ne vérifie
   que le **format** : présence d'un `scene_version` et d'une
   `layout`. Il ne re-calcule **aucun hash** du document et ne vérifie
   **aucune signature**. Un document dont le `stateHash` annoncé ne
@@ -24,7 +24,7 @@
   bypass est le trou le plus large : il contourne le seul contrôle
   existant, sans qu'aucune preuve (signature, digest) soit exigée en
   échange.
-- `decodeSceneSource` (`src/scenes/cache.ts:303`) vérifie le
+- `decodeSceneSource` (`src/scenes/cache.ts`, lignes 343–394) vérifie le
   `transport_digest` de la capsule `solar.scene-cache.v1` — intégrité
   de transport, pas une admission signée : pas de clé, pas d'émetteur,
   pas de révocation.

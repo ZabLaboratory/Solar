@@ -32,6 +32,8 @@ No tool implicitly publishes, deploys or edits Prism. Host/camera probes launch 
 | `check-native-package.mjs`    | `npm run check:native-package`; packaged native manifest/binary hashes                                                                         |
 | `check-source-usage.mjs`      | `npm run check:source-usage`; product module/export/dependency graph                                                                           |
 | `check-documentation.mjs`     | `npm run check:docs`; local current links/paths/commands and tool ownership                                                                    |
+| `check-deployment-allowed-hosts.mjs` | Deployment gate (SEC-P0-9 / S2); runs the allowedHosts test, fails the deploy on off-list origin fetch                                    |
+| `lib/`                        | Local self-signed HTTPS helpers for qualification harnesses (`lib/local-https.mjs`, `lib/local-https.test.mjs`); loopback cert minting via openssl |
 | `check_file_sizes.py`         | `python scripts/check_file_sizes.py`; per-file size policy and self-tests                                                                      |
 | `package-native-server.mjs`   | `npm run package:native -- --binary <path> --platform <platform> --revision <sha>`; validates arguments and the existing package before writes |
 | `create-runtime-manifest.mjs` | Release only; archive/version/repository/tag/output arguments, both native platforms required; protocol read from the packaged host contract |
