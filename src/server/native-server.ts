@@ -14,6 +14,7 @@ import { BrowserLSDP } from "../../vendor/lsdp-native-browser/src/browser.js";
 import { nativeTreeHash, validateNativeJSON } from "../internal/native-tree";
 import { requireLSML } from "../scenes/native-document";
 import type { TrustStore } from "../scenes/signed-capsule";
+import { resolveCapsuleTrustStore } from "../scenes/trust-roots-file";
 import {
   OrionSceneControl,
   emptyOrionSceneJournal,
@@ -63,27 +64,25 @@ export interface OrionSceneControlConfig {
   registry: OrionSceneRegistry;
   /** Production document swap. Absent: bench patch mode (counter leaf). */
   resolveScene?: SceneResolver;
-  /**
-   * Builds the resolver from Solar's disk scene library (only current,
-   * authorized, published revisions). Mutually exclusive with
-   * `resolveScene`. The library must be synchronized before starting,
-   * otherwise every decision is unresolvable and the scene stays put.
-   */
+  /** Builds the resolver from Solar's disk scene library (only current,
+   * authorized, published revisions). Mutually exclusive with `resolveScene`;
+   * the library must be synchronized before starting, otherwise every
+   * decision is unresolvable and the scene stays put. */
   sceneLibrary?: SceneSourceLibrary;
-  /**
-   * Signed-capsule trust store (`lsdp-trust-roots/1`) for the antenna
-   * path. When set, scene resolution from the library requires a valid
-   * detached capsule; without it, the legacy behaviour applies (no
-   * capsule check). Never enable `allowUnsignedLegacy` on this path.
-   */
+  /** Signed-capsule trust store (`lsdp-trust-roots/1`) for the antenna path:
+   * when set, library resolution requires a valid detached capsule; without
+   * it, legacy behaviour applies (no check, never `allowUnsignedLegacy`). */
   capsuleTrustStore?: TrustStore;
+  /** Path to a `lsdp-trust-roots/1` file, loaded at startup like
+   * `capsuleTrustStore` (mutually exclusive; unset = legacy behaviour). */
+  capsuleTrustStorePath?: string;
   journal?: OrionSceneJournal;
   onJournal?: (journal: OrionSceneJournal) => void;
   onEvent?: (event: Record<string, unknown>) => void;
   /**
    * Slot projection (option A, Orion ADR 020 §4): forwarded to the
-   * consumer's `onSlots`. The host wires it to the peer-viewer path —
-   * `applyReservedLeaves({ slots })` on the antenne controller — so
+   * consumer's `onSlots`; the host wires it to the peer-viewer path
+   * (`applyReservedLeaves({ slots })` on the antenne controller) so
    * `x-zab.meet-peer` nodes keep re-keying by `slotRef` once the 1.1
    * mirror retires. Optional: without it, slots are read but dropped.
    */
@@ -778,6 +777,7 @@ export class SolarReceptionServer {
       throw new Error("ORION_SCENE_CONTROL_RESOURCE_REQUIRED");
     if (config.resolveScene && config.sceneLibrary)
       throw new Error("ORION_SCENE_CONTROL_RESOLVER_AMBIGUOUS");
+    const capsuleTrustStore = resolveCapsuleTrustStore(config);
     const connection = this.connection;
     if (!connection) throw new Error("LSDP_NOT_READY");
     // The journal is created once and kept across restarts: without it a
@@ -793,7 +793,7 @@ export class SolarReceptionServer {
         config.resolveScene ??
         (config.sceneLibrary
           ? sceneLibraryResolver(config.sceneLibrary, {
-              capsuleTrustStore: config.capsuleTrustStore,
+              capsuleTrustStore,
             })
           : undefined),
       journal,

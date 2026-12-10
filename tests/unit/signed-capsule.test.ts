@@ -6,6 +6,9 @@
  * configured), plus the closed `provenance` bypass in `NativeSceneAssets`.
  */
 import { readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bundleAddress, canonicalize } from "@lumencast/canonical";
 import { sha256 } from "@noble/hashes/sha256";
@@ -20,6 +23,10 @@ import {
   verifySignedCapsule,
   type TrustStore,
 } from "../../src/scenes/signed-capsule";
+import {
+  loadTrustStoreFromFile,
+  resolveCapsuleTrustStore,
+} from "../../src/scenes/trust-roots-file";
 import {
   decodeSceneSource,
   encodeSceneSource,
@@ -403,5 +410,94 @@ describe("provenance bypass (NativeSceneAssets)", () => {
       assets,
     });
     expect(assetsOk).toBeDefined();
+  });
+});
+
+describe("trust store seed (loadTrustStoreFromFile)", () => {
+  function tempStore(contents: string): string {
+    const dir = mkdtempSync(join(tmpdir(), "solar-trust-"));
+    const path = join(dir, "trust-roots.json");
+    writeFileSync(path, contents);
+    return path;
+  }
+
+  it("loads the shared interop vector's trust store from a file and verifies it", async () => {
+    const fixture = JSON.parse(
+      readFileSync("fixtures/signed-capsule-v1-test-vector.json", "utf8"),
+    );
+    const path = tempStore(JSON.stringify(fixture.trust_store));
+    const loaded = loadTrustStoreFromFile(path);
+    expect(loaded.keys).toHaveLength(1);
+    expect(loaded.keys[0]?.key_id).toBe("zabcanvas-test-2026-12-09-01");
+    await expect(
+      verifySignedCapsule(
+        strToU8(fixture.payload_utf8),
+        strToU8(JSON.stringify(fixture.capsule)),
+        loaded,
+      ),
+    ).resolves.toBe("zabcanvas-test-2026-12-09-01");
+    rmSync(path, { force: true });
+  });
+
+  it("loads the shipped seed (zero keys) — which verifies nothing", async () => {
+    const loaded = loadTrustStoreFromFile("config/trust-roots.example.json");
+    expect(loaded.format).toBe(TRUST_FORMAT);
+    expect(loaded.keys).toHaveLength(0);
+    const { pair, publicB64 } = await testKey();
+    const capsule = await signCapsule(pair, PAYLOAD);
+    await expect(
+      verifySignedCapsule(PAYLOAD, capsule, loaded),
+    ).rejects.toMatchObject({ code: "UNKNOWN_KEY" });
+    expect(publicB64).toBeTruthy();
+  });
+
+  it("refuses a missing, malformed, or wrong-format file", () => {
+    expect(() =>
+      loadTrustStoreFromFile(join(tmpdir(), "no-such-trust.json")),
+    ).toThrow(/cannot read trust store/);
+    expect(() => loadTrustStoreFromFile(tempStore("{not json"))).toThrow(
+      /not valid JSON/,
+    );
+    expect(() =>
+      loadTrustStoreFromFile(
+        tempStore(JSON.stringify({ format: "other/1", keys: [] })),
+      ),
+    ).toThrow(/not a valid lsdp-trust-roots\/1 document/);
+  });
+
+  it("resolves the inline store, the seed file, or neither — and refuses both", async () => {
+    const { publicB64 } = await testKey();
+    const trust = trustStore(publicB64);
+    expect(resolveCapsuleTrustStore({ capsuleTrustStore: trust })).toBe(trust);
+    const fromFile = resolveCapsuleTrustStore({
+      capsuleTrustStorePath: tempStore(JSON.stringify(trust)),
+    });
+    expect(fromFile?.keys).toHaveLength(1);
+    expect(resolveCapsuleTrustStore({})).toBeUndefined();
+    expect(() =>
+      resolveCapsuleTrustStore({
+        capsuleTrustStore: trust,
+        capsuleTrustStorePath: tempStore(JSON.stringify(trust)),
+      }),
+    ).toThrow("ORION_SCENE_CONTROL_TRUST_STORE_AMBIGUOUS");
+  });
+
+  it("drives the antenna resolver from a file-loaded store", async () => {
+    const { pair, publicB64 } = await testKey();
+    const trust = trustStore(publicB64);
+    const path = tempStore(JSON.stringify(trust));
+    const loaded = loadTrustStoreFromFile(path);
+    const signed = await signedDelivery();
+    const sceneBytes = unzipSync(signed.data)["scene.lsml"]!;
+    const goodCapsule = await signCapsule(pair, sceneBytes);
+    const withCapsule = await signedDelivery(goodCapsule);
+    const library = {
+      read: async () => encodeSceneSource(withCapsule),
+    } as unknown as SceneSourceLibrary;
+    const document = await sceneLibraryResolver(library, {
+      capsuleTrustStore: loaded,
+    })(withCapsule.sceneId, withCapsule.sceneVersion);
+    expect(document?.scene_id).toBe("complete-scene");
+    rmSync(path, { force: true });
   });
 });

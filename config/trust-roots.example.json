@@ -1,0 +1,6 @@
+{
+  "_comment": "SEED trust roots (lsdp-trust-roots/1) — copy to the operator's deployment path, then fill in the production public key(s). SHIPS WITH ZERO KEYS ON PURPOSE: with no keys, every signed capsule is refused (fail-closed) and nothing is admitted. Never commit a file containing a real key here, never generate a production private key on the antenna host or in a repo. Policy: docs/trust-roots-policy.md. Rotation: new key active alongside the old one, old key 'retiring' then 'revoked' + revoked_key_ids 30 days after the last capsule signed with it expires.",
+  "format": "lsdp-trust-roots/1",
+  "keys": [],
+  "revoked_key_ids": []
+}
