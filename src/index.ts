@@ -16,6 +16,12 @@ export type { SceneCacheSync } from "./scenes/startup";
 export type { SceneSourceStore } from "./scenes/cache";
 export type { CanvasSceneSourceOptions } from "./scenes/canvas";
 export { SceneSourceError } from "./scenes/types";
+// Signed-capsule admission: the operator parses a `lsdp-trust-roots/1`
+// document with `parseTrustStore` to build the `capsuleTrustStore` passed
+// to the native server / Orion admission. Public entry point, not
+// test-only: without this re-export the parser is dead product code.
+export { parseTrustStore } from "./scenes/signed-capsule";
+export type { TrustStore } from "./scenes/signed-capsule";
 export type {
   SceneBlueManifest,
   SceneSourceProvider,
