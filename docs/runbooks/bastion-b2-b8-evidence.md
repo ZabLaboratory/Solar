@@ -71,9 +71,9 @@ construit (absent de ce checkout source) ; il tourne dans `release.yml`
 ## B4 — Flux mTLS / delegation broker exercé : MANQUANT (non exerçable d'ici)
 
 Confirmé par le code et la doc, pas seulement par le rapport :
-`docs/contracts/lsdp-native-contract.md:68` et
-`docs/development/maturity.md:171` disent le flux non exercé ;
-`scripts/prove-authenticated-canvas.mjs:83` marque la récupération
+`docs/contracts/lsdp-native-contract.md` (ligne 68) et
+`docs/development/maturity.md` (ligne 171) disent le flux non exercé ;
+`scripts/prove-authenticated-canvas.mjs` (ligne 83) marque la récupération
 broker `NOT_TESTED_REQUIRES_MTLS_DELEGATION` ; le runbook
 `prism-integration.md` §1 étape 4 / §2 l'exige avec expiration /
 renouvellement des références (5 minutes) observés.
