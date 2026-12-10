@@ -34,13 +34,18 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
+// D-15 (correction 2026-12-10), fenêtre fermée (étape 5, 2026-12-10) :
+// seul `lsdp/2.0-tcp` est accepté ; `lsdp.v2`, `draft2` et
+// `LSDP-TCP/2.0-draft2` sont rejetés.
+const acceptedWires = ["lsdp/2.0-tcp"];
+
 if (previous !== undefined) {
   if (
     !previous ||
     typeof previous !== "object" ||
     Array.isArray(previous) ||
     previous.schema !== "solar.native-server.v1" ||
-    previous.wire !== "LSDP-TCP/2.0-draft2" ||
+    !acceptedWires.includes(previous.wire) ||
     !revisionPattern.test(previous.source_revision ?? "") ||
     !previous.binaries ||
     typeof previous.binaries !== "object" ||
@@ -80,7 +85,7 @@ if (previous !== undefined) {
 const target = resolve(root, key, name);
 const manifest = {
   schema: "solar.native-server.v1",
-  wire: "LSDP-TCP/2.0-draft2",
+  wire: "lsdp/2.0-tcp",
   source_revision: values.revision,
   binaries: {
     ...previous?.binaries,

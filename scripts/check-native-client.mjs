@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 const expected = {
+  // src/browser.js carries the Solar D-15 correction (HELLO `lsdp/2.0-tcp`,
+  // 2026-12-10, décision Mathias) on top of the vendored upstream bytes;
+  // the pin below is the hash of the file as committed on this branch.
   "src/browser.js":
-    "b9c61d66f4ac80d1ed70c2f894aa8de91056548274e2f35b963e964297eca85f",
+    "763895aaf7c30d10a6d562da982ebc17d6a677fbb8bb130632339bea3dc1832d",
   "src/error.js":
     "53bd68fb8bd16b83cdfa573a5335153c5573609c14e4d46dfb81212cd833c7d1",
   "src/strict-json.js":
-    "b715e31adf77a69fd567a7c6dca5cebace20b17319b066adbcfb9b2227f6760e",
+    "12f3c6179cd08cc6d08e0fb6b53a6aa017d26402f436e121d593ae6fd31cce3e",
   "tree-vectors.json":
     "e4066846f38b9c9c6c2171f008470242334a5660c92c066f91919c688c85237f",
 };

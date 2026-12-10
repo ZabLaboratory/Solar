@@ -13,13 +13,31 @@ import { fileURLToPath } from "node:url";
 import { BrowserLSDP } from "../../vendor/lsdp-native-browser/src/browser.js";
 import { nativeTreeHash, validateNativeJSON } from "../internal/native-tree";
 import { requireLSML } from "../scenes/native-document";
+import type { TrustStore } from "../scenes/signed-capsule";
+import {
+  OrionSceneControl,
+  emptyOrionSceneJournal,
+  sceneLibraryResolver,
+  type OrionSceneControlOptions,
+  type OrionSceneJournal,
+  type OrionSceneRegistry,
+  type SceneResolver,
+} from "../engine/orion-scene-control";
+import type { SceneSourceLibrary } from "./scene-library";
 import { requireNativeCompositionState } from "../scenes/native-composition-state";
 import type { Operation } from "fast-json-patch";
 import { NativeState } from "../internal/native-state";
 import { ActiveSnapshotHash } from "./active-snapshot-hash";
 import { activeCaptureTranslationGuard } from "../scenes/capture-translation-guard";
 
-export const NATIVE_WIRE = "LSDP-TCP/2.0-draft2";
+/**
+ * LSDP/2.0 HELLO wire (D-15, correction 2026-12-10) : `lsdp/2.0-tcp`.
+ * Fenêtre D-15 FERMÉE (étape 5, 2026-12-10) : seul `lsdp/2.0-tcp`
+ * est accepté en entrée ; `lsdp.v2`, `draft2` et
+ * `LSDP-TCP/2.0-draft2` sont rejetés. Token WS `lsdp.v2-ws`
+ * inchangé. Voir ADR-003.
+ */
+export const NATIVE_WIRE = "lsdp/2.0-tcp";
 export interface ReceptionResource {
   type: "solar.lsml/1" | "orion.state/1" | "solar.native-composition/1";
   /** null means no scene has been selected. It is not a renderable fixture. */
@@ -40,6 +58,36 @@ export interface ReceptionOptions {
     attempt: number;
     state: "recovering" | "ready";
   }) => void;
+}
+export interface OrionSceneControlConfig {
+  registry: OrionSceneRegistry;
+  /** Production document swap. Absent: bench patch mode (counter leaf). */
+  resolveScene?: SceneResolver;
+  /**
+   * Builds the resolver from Solar's disk scene library (only current,
+   * authorized, published revisions). Mutually exclusive with
+   * `resolveScene`. The library must be synchronized before starting,
+   * otherwise every decision is unresolvable and the scene stays put.
+   */
+  sceneLibrary?: SceneSourceLibrary;
+  /**
+   * Signed-capsule trust store (`lsdp-trust-roots/1`) for the antenna
+   * path. When set, scene resolution from the library requires a valid
+   * detached capsule; without it, the legacy behaviour applies (no
+   * capsule check). Never enable `allowUnsignedLegacy` on this path.
+   */
+  capsuleTrustStore?: TrustStore;
+  journal?: OrionSceneJournal;
+  onJournal?: (journal: OrionSceneJournal) => void;
+  onEvent?: (event: Record<string, unknown>) => void;
+  /**
+   * Slot projection (option A, Orion ADR 020 §4): forwarded to the
+   * consumer's `onSlots`. The host wires it to the peer-viewer path —
+   * `applyReservedLeaves({ slots })` on the antenne controller — so
+   * `x-zab.meet-peer` nodes keep re-keying by `slotRef` once the 1.1
+   * mirror retires. Optional: without it, slots are read but dropped.
+   */
+  onSlots?: (slots: Record<string, string>) => void;
 }
 export interface ReceptionConnection {
   address: string;
@@ -192,6 +240,14 @@ export class SolarReceptionServer {
   private wanted = false;
   private recovering: Promise<ReceptionConnection> | null = null;
   private epoch = 0;
+  private orionControl: OrionSceneControl | null = null;
+  private orionControlWanted = false;
+  private orionControlConfig: OrionSceneControlConfig | null = null;
+  private orionControlRestartTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly orionControlReconnect = (): void => {
+    if (this.orionControlWanted && !this.orionControl)
+      void this.restartOrionSceneControl();
+  };
   constructor(private readonly options: ReceptionOptions) {
     this.settings = receptionSettings(options);
   }
@@ -692,6 +748,7 @@ export class SolarReceptionServer {
     ready: boolean;
     recovering: boolean;
     pid: number | null;
+    orionSceneControl: boolean;
     fonts?: InstallationFontDiagnostics;
   } {
     const fonts =
@@ -700,8 +757,97 @@ export class SolarReceptionServer {
       ready: this.connection !== null && this.recovering === null,
       recovering: this.recovering !== null,
       pid: this.connection?.pid ?? null,
+      orionSceneControl: this.orionControl !== null,
       ...(fonts ? { fonts: structuredClone(fonts) } : {}),
     };
+  }
+
+  /**
+   * Start the automatic `orion/state` -> scene consumer (M8). The host
+   * (Prism) calls this explicitly once the scene registry — and, for swap
+   * mode, the bundle source — is ready. Requires the `orion/state`
+   * resource and a live connection. Not started by `start()`: the
+   * consumer writes scenes, so it must never start on a bare server.
+   * After a server recovery the consumer restarts from its journal
+   * (catch-up by `stream_id` per lane); a dropped peer restarts the same
+   * way after a short delay. The journal is the only resume memory.
+   */
+  async startOrionSceneControl(config: OrionSceneControlConfig): Promise<void> {
+    if (this.orionControl) throw new Error("ORION_SCENE_CONTROL_ACTIVE");
+    if (!this.options.resources["orion/state"])
+      throw new Error("ORION_SCENE_CONTROL_RESOURCE_REQUIRED");
+    if (config.resolveScene && config.sceneLibrary)
+      throw new Error("ORION_SCENE_CONTROL_RESOLVER_AMBIGUOUS");
+    const connection = this.connection;
+    if (!connection) throw new Error("LSDP_NOT_READY");
+    // The journal is created once and kept across restarts: without it a
+    // restart would re-apply decisions whose deterministic mutation ids
+    // the server already holds (ID_REUSED) instead of skipping them.
+    // A process restart still loses an in-memory journal — the host must
+    // persist it via onJournal and pass it back in `journal`.
+    const journal = config.journal ?? emptyOrionSceneJournal();
+    const controlOptions: OrionSceneControlOptions = {
+      wsUrl: connection.websocketUrl,
+      registry: config.registry,
+      resolveScene:
+        config.resolveScene ??
+        (config.sceneLibrary
+          ? sceneLibraryResolver(config.sceneLibrary, {
+              capsuleTrustStore: config.capsuleTrustStore,
+            })
+          : undefined),
+      journal,
+      onJournal: config.onJournal,
+      onEvent: config.onEvent,
+      onSlots: config.onSlots,
+      onDisconnect: () => {
+        if (!this.orionControlWanted || !this.wanted) return;
+        const control = this.orionControl;
+        this.orionControl = null;
+        void control?.stop();
+        void this.restartOrionSceneControl();
+      },
+    };
+    const control = new OrionSceneControl(controlOptions);
+    await control.start();
+    this.orionControl = control;
+    this.orionControlWanted = true;
+    this.orionControlConfig = { ...config, journal };
+    this.recoveryListeners.add(this.orionControlReconnect);
+  }
+
+  async stopOrionSceneControl(): Promise<void> {
+    this.orionControlWanted = false;
+    this.orionControlConfig = null;
+    this.recoveryListeners.delete(this.orionControlReconnect);
+    if (this.orionControlRestartTimer !== null) {
+      clearTimeout(this.orionControlRestartTimer);
+      this.orionControlRestartTimer = null;
+    }
+    const control = this.orionControl;
+    this.orionControl = null;
+    await control?.stop();
+  }
+
+  private async restartOrionSceneControl(): Promise<void> {
+    if (
+      !this.orionControlWanted ||
+      !this.wanted ||
+      this.orionControl ||
+      this.orionControlRestartTimer !== null ||
+      !this.orionControlConfig
+    )
+      return;
+    const config = this.orionControlConfig;
+    this.orionControlRestartTimer = setTimeout(() => {
+      this.orionControlRestartTimer = null;
+      if (!this.orionControlWanted || !this.wanted || this.orionControl) return;
+      void this.startOrionSceneControl(config).catch(() => {
+        // A restart failure leaves the consumer stopped; the next server
+        // recovery retries it, and the host may start it again. The
+        // journal is untouched, so no decision is lost or double-applied.
+      });
+    }, 500);
   }
 
   async watch(
@@ -899,6 +1045,7 @@ export class SolarReceptionServer {
   async stop(): Promise<void> {
     this.wanted = false;
     this.epoch++;
+    await this.stopOrionSceneControl();
     this.abort?.abort();
     await this.starting?.catch(() => {});
     this.lastFontDiagnostics =

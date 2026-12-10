@@ -5,6 +5,10 @@ import { bytesToHex } from "@noble/hashes/utils";
 import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import { SceneSourceError } from "./types";
 import type { SceneSourceDelivery, SceneSourceProvider } from "./types";
+import {
+  verifySignedCapsule,
+  type TrustStore,
+} from "./signed-capsule";
 
 const ADDRESS = /^sha256:[a-f0-9]{64}$/;
 const MIB = 1024 * 1024;
@@ -75,12 +79,17 @@ function safeArchiveEntry(name: string): {
   const lsmlDocument =
     !path.includes("/") && /\.(?:lsml|lsml\.json)$/i.test(path);
   const asset = path === "assets" || path.startsWith("assets/");
+  // Detached signed capsule (`lsdp-signed-capsule/1`): a top-level
+  // `capsule.json` next to `scene.lsml`. It is not an asset and is never
+  // rendered; it is verified by `verifySceneSourceCapsule`, not by the
+  // asset gate.
+  const capsule = path === "capsule.json";
   if (
     (isDirectory &&
       !ignored &&
       path !== "assets" &&
       !path.startsWith("assets/")) ||
-    (!isDirectory && !ignored && !asset && !lsmlDocument)
+    (!isDirectory && !ignored && !asset && !lsmlDocument && !capsule)
   )
     return fail();
   if (!isDirectory && nestedArchive(path)) return fail();
@@ -264,12 +273,43 @@ export function verifySceneSource(
   let size = documentBytes.byteLength;
   for (const [path, bytes] of Object.entries(files)) {
     if (path === "scene.lsml" && source.format === "lsmlz") continue;
+    // Detached signed capsule: verified by `verifySceneSourceCapsule`,
+    // not by the asset gate.
+    if (path === "capsule.json") continue;
     verifyAsset(path, bytes);
     size += bytes.byteLength;
     if (bytes.byteLength > 32 * MIB || size > 128 * MIB)
       throw new SceneSourceError("SOURCE_RESOURCE_LIMIT");
   }
   return { document, expandedBytes: size };
+}
+
+/**
+ * Verify the detached signed capsule (`lsdp-signed-capsule/1`) of an
+ * already transport-verified source against a trust store. Fail-closed:
+ * a missing, malformed, or badly signed capsule throws
+ * `SOURCE_INTEGRITY_FAILED`. The capsule lives next to `scene.lsml`
+ * (LSMLZ archive sibling, or `capsule.json` asset entry for plain LSML).
+ * Callers that pass no trust store keep the legacy behaviour (no capsule
+ * check); the antenna path must pass one.
+ */
+export async function verifySceneSourceCapsule(
+  source: SceneSourceDelivery,
+  trustStore: TrustStore,
+): Promise<string> {
+  const files =
+    source.format === "lsmlz"
+      ? unpack(source.data, true)
+      : Object.fromEntries(source.assets);
+  const documentBytes =
+    source.format === "lsmlz" ? files["scene.lsml"] : source.data;
+  const capsuleBytes = files["capsule.json"];
+  if (!documentBytes || !capsuleBytes) return fail();
+  try {
+    return await verifySignedCapsule(documentBytes, capsuleBytes, trustStore);
+  } catch {
+    return fail();
+  }
 }
 
 export function encodeSceneSource(source: SceneSourceDelivery): Uint8Array {

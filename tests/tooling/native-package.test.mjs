@@ -51,7 +51,7 @@ function seedPackage(root, options = {}) {
   const relative = "dist/native/win32-x64/lsdpd.exe";
   const manifest = {
     schema: options.schema ?? "solar.native-server.v1",
-    wire: "LSDP-TCP/2.0-draft2",
+    wire: options.wire ?? "lsdp/2.0-tcp",
     source_revision: revision,
     binaries: {
       "win32-x64": {
@@ -135,6 +135,44 @@ test("a different source revision refuses before changing the packaged binary or
 test("an invalid existing manifest schema refuses before package mutation", () =>
   fixture((root) => {
     seedPackage(root, { schema: "solar.native-server.v2" });
+    const incoming = put(
+      root,
+      "incoming/lsdpd.exe",
+      Buffer.from("new receiver"),
+    );
+    const before = snapshotPackage(root);
+    const result = packageBinary(root, incoming);
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Invalid existing native package manifest/);
+    assert.deepEqual(snapshotPackage(root), before);
+  }));
+
+for (const legacyWire of ["lsdp.v2", "LSDP-TCP/2.0-draft2", "draft2"]) {
+  test(`a ${legacyWire} manifest is refused after the D15 window closes (step 5)`, () =>
+    fixture((root) => {
+      seedPackage(root, { wire: legacyWire });
+      const incoming = put(
+        root,
+        "incoming/lsdpd.exe",
+        Buffer.from("new receiver"),
+      );
+      const before = snapshotPackage(root);
+      const result = packageBinary(root, incoming);
+
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /Invalid existing native package manifest/);
+      assert.deepEqual(snapshotPackage(root), before);
+
+      const checked = checkPackage(root, "win32-x64");
+      assert.notEqual(checked.status, 0);
+      assert.match(checked.stderr, /Invalid native package manifest/);
+    }));
+}
+
+test("an unknown wire refuses before package mutation", () =>
+  fixture((root) => {
+    seedPackage(root, { wire: "lsdp.v9" });
     const incoming = put(
       root,
       "incoming/lsdpd.exe",

@@ -7,9 +7,13 @@ const root = resolve("dist/native");
 const manifest = JSON.parse(
   await readFile(resolve(root, "manifest.json"), "utf8"),
 );
+// D-15 (correction 2026-12-10), fenêtre fermée (étape 5, 2026-12-10) :
+// seul `lsdp/2.0-tcp` est accepté ; `lsdp.v2`, `draft2` et
+// `LSDP-TCP/2.0-draft2` sont rejetés.
+const acceptedWires = ["lsdp/2.0-tcp"];
 if (
   manifest.schema !== "solar.native-server.v1" ||
-  manifest.wire !== "LSDP-TCP/2.0-draft2" ||
+  !acceptedWires.includes(manifest.wire) ||
   !/^[a-f0-9]{40}$/.test(manifest.source_revision)
 )
   throw new Error("Invalid native package manifest.");

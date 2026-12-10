@@ -28,10 +28,15 @@ it("validates fresh snapshots and matches the normative digest across edits and 
     nativeTreeHash(document),
   );
   expect(hashes.hash("solar/lane-a", null, true)).toBe(nativeTreeHash(null));
+  // D-9 rule 5: 2^53 is exactly representable and now hashes instead of
+  // throwing; still nonportable (and still refused) is a lone surrogate.
+  expect(
+    hashes.hash("solar/lane-a", { ...document, big: 9007199254740993 }, true),
+  ).toBe(hashes.hash("solar/lane-a", { ...document, big: 9007199254740992 }, true));
   expect(() =>
     hashes.hash(
       "solar/lane-a",
-      { ...document, invalid: 9007199254740992 },
+      { ...document, invalid: "\ud800" },
       true,
     ),
   ).toThrow();

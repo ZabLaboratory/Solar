@@ -1,0 +1,23 @@
+{
+  "_comment": "TEST VECTOR ONLY. Ephemeral keypair generated 2026-12-09; private key destroyed after signing, never stored. NEVER a production key.",
+  "payload_utf8": "{\"lsml\":\"1.2\",\"scene_id\":\"capsule-test-lower-third\",\"scene_version\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"layout\":{\"kind\":\"stack\"}}",
+  "capsule": {
+    "format": "lsdp-signed-capsule/1",
+    "alg": "Ed25519",
+    "key_id": "zabcanvas-test-2026-12-09-01",
+    "payload_sha256": "5be6315e5351473e64d92c5b80dd9067ba1eb87af8fe7f82c4f9da6bcc82df82",
+    "signature": "fwVsfUOUGvhjvOU10QPrLnIJBo3/bmuq7ltjvX72B0QVd+vFKM6O7EhtuLkh0QZYVI7PxNiUPe4jP0qoI2aZAA=="
+  },
+  "trust_store": {
+    "format": "lsdp-trust-roots/1",
+    "keys": [
+      {
+        "key_id": "zabcanvas-test-2026-12-09-01",
+        "public_key_b64": "1OJDfJp2oA86Q+03BAArhL1IVbCkR0vVMo181d86xyM=",
+        "role": "zabcanvas-test",
+        "status": "active"
+      }
+    ],
+    "revoked_key_ids": []
+  }
+}

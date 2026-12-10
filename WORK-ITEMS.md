@@ -54,6 +54,21 @@
   avec une issue de migration et une date. Tant que ce n'est pas tranché,
   Solar nomme LSDP-TCP/2.0-draft2 partout (ADR-003) et ne prétend pas
   parler LSDP/1.
+- **Statut 2026-12-09 (branche `Anaïs-Recherche-solar-lsdp-2`) :** le gel
+  LSDP/2.0 a tranché les noms (D-15 : TCP `lsdp.v2` / `lsdp/2.0-tcp`,
+  WS `lsdp.v2-ws` texte JSON), mais pas la migration. Solar accepte
+  désormais le HELLO `lsdp/2.0-tcp` en plus de draft2 (client vendored,
+  pin mis à jour) et annonce toujours draft2 ; le sous-protocole WS
+  n'est pas renommé (le `lsdp.v2-ws` gelé est du texte JSON, framing
+  différent — le client texte-JSON B1 reste à écrire). Séquence de
+  déploiement coordonnée en 5 étapes dans ADR-003 (serveur double
+  acceptation + endpoint texte-JSON → B1 → bascule Solar → Orion →
+  retrait draft2). Divergences ouvertes : D-9 (le hash d'arbre Solar
+  rejette les entiers > 2^53 au lieu de les arrondir — le rapport
+  d'impact disait « conforme de facto », c'est faux pour ce chemin) ;
+  admission signée non spécifiée (format de capsule / racine de
+  confiance absents du gel, voir
+  `docs/contracts/signed-admission-state.md`).
 
 ### S-P0-5 — Parité Vision → Pulsar : matrice de rejets et gate on-air
 - **Repo :** ZabLaboratory/Solar + Lumencast/lumencast-vision + ZabLaboratory/Pulsar.

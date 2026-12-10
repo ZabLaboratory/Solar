@@ -79,6 +79,14 @@ export interface NativeLSDPOptions {
   resource: string;
   /** Exact entry of a native generation/session collection, never a role fallback. */
   selector?: string;
+  /**
+   * Resume with `since_sequence` (D-2) instead of a full snapshot on
+   * reconnect, once a `seq` is known. Best-effort: any resume failure
+   * falls back to a full snapshot. Keep OFF until the server's
+   * `subscribe` accepts `since_sequence` — the draft2 server rejects
+   * the field today.
+   */
+  resume?: boolean;
 }
 
 export interface NativeCompositionLSDPOptions {

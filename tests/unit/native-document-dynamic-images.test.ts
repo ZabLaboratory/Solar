@@ -16,7 +16,7 @@ describe("dynamic image lifetime", () => {
   it("does not exhaust URL admission when one bound image changes 512 times", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
+      assets: { allowedHosts: ["images.example.com"] },
       defaults: { logo: "" },
       layout: { kind: "image", bind: { src: "logo" } },
     };
@@ -44,7 +44,7 @@ describe("dynamic image lifetime", () => {
     const rendered = await assets.renderPackage(scene);
     for (let i = 0; i < 512; i++) {
       const patch = await assets.prepareImagePatch(
-        { logo: `https://images.example/avatar-${i}.png` },
+        { logo: `https://images.example.com/avatar-${i}.png` },
         rendered.imageBindings,
         scene,
       );
@@ -72,7 +72,7 @@ describe("dynamic image lifetime", () => {
   it("pins deduplicated concurrent images until every coalesced patch is submitted", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
+      assets: { allowedHosts: ["images.example.com"] },
       defaults: { first: "", second: "" },
       layout: {
         kind: "stack",
@@ -101,8 +101,8 @@ describe("dynamic image lifetime", () => {
     const rendered = await assets.renderPackage(scene);
     const patch = await assets.prepareImagePatch(
       {
-        first: "https://images.example/shared.png",
-        second: "https://images.example/shared.png",
+        first: "https://images.example.com/shared.png",
+        second: "https://images.example.com/shared.png",
       },
       rendered.imageBindings,
       scene,
@@ -122,7 +122,7 @@ describe("dynamic image lifetime", () => {
     const names = Array.from({ length: 16 }, (_, index) => `image${index}`);
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
+      assets: { allowedHosts: ["images.example.com"] },
       defaults: Object.fromEntries(names.map((name) => [name, ""])),
       layout: {
         kind: "stack",
@@ -162,7 +162,7 @@ describe("dynamic image lifetime", () => {
       Object.fromEntries(
         names.map((name, index) => [
           name,
-          `https://images.example/image${index}.png`,
+          `https://images.example.com/image${index}.png`,
         ]),
       ),
       rendered.imageBindings,
@@ -199,7 +199,7 @@ describe("dynamic image lifetime", () => {
   it("cancels an oversized response stream and releases its pending slot and bytes", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
+      assets: { allowedHosts: ["images.example.com"] },
       defaults: { logo: "" },
       layout: { kind: "image", bind: { src: "logo" } },
     };
@@ -232,7 +232,7 @@ describe("dynamic image lifetime", () => {
     const rendered = await assets.renderPackage(scene);
     await expect(
       assets.prepareImagePatch(
-        { logo: "https://images.example/too-large.png" },
+        { logo: "https://images.example.com/too-large.png" },
         rendered.imageBindings,
         scene,
       ),
@@ -253,7 +253,7 @@ describe("dynamic image lifetime", () => {
   it("clears partial stream admission when the request is aborted mid-body", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
+      assets: { allowedHosts: ["images.example.com"] },
       defaults: { logo: "" },
       layout: { kind: "image", bind: { src: "logo" } },
     };
@@ -291,7 +291,7 @@ describe("dynamic image lifetime", () => {
     const assets = new NativeSceneAssets(origin, fetchImage as typeof fetch);
     const rendered = await assets.renderPackage(scene);
     const preparing = assets.prepareImagePatch(
-      { logo: "https://images.example/aborted.png" },
+      { logo: "https://images.example.com/aborted.png" },
       rendered.imageBindings,
       scene,
       controller.signal,
@@ -305,7 +305,7 @@ describe("dynamic image lifetime", () => {
     controller.abort(new DOMException("Request aborted", "AbortError"));
     await expect(preparing).rejects.toMatchObject({ name: "AbortError" });
     expect(fetchImage).toHaveBeenCalledWith(
-      "https://images.example/aborted.png",
+      "https://images.example.com/aborted.png",
       { credentials: "omit", signal: controller.signal },
     );
     expect(cache.activeImageRequestCount).toBe(0);
@@ -316,7 +316,7 @@ describe("dynamic image lifetime", () => {
   it("rejects an over-budget staged image while all cached images are pinned, then reclaims one after release", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
+      assets: { allowedHosts: ["images.example.com"] },
       defaults: { logo: "" },
       layout: { kind: "image", bind: { src: "logo" } },
     };
@@ -345,14 +345,14 @@ describe("dynamic image lifetime", () => {
     for (let index = 0; index < 128; index++)
       pinned.push(
         await assets.prepareImagePatch(
-          { logo: `https://images.example/image-${index}.png` },
+          { logo: `https://images.example.com/image-${index}.png` },
           rendered.imageBindings,
           scene,
         ),
       );
     await expect(
       assets.prepareImagePatch(
-        { logo: "https://images.example/image-128.png" },
+        { logo: "https://images.example.com/image-128.png" },
         rendered.imageBindings,
         scene,
       ),
@@ -360,7 +360,7 @@ describe("dynamic image lifetime", () => {
     expect(fetchImage).toHaveBeenCalledTimes(128);
     pinned[0]!.release();
     const reclaimed = await assets.prepareImagePatch(
-      { logo: "https://images.example/image-128.png" },
+      { logo: "https://images.example.com/image-128.png" },
       rendered.imageBindings,
       scene,
     );
@@ -380,7 +380,7 @@ describe("dynamic image lifetime", () => {
   it("keeps concurrent reservations intact when a second request is rejected under pin pressure", async () => {
     const scene = {
       ...document,
-      assets: { allowedHosts: ["images.example"] },
+      assets: { allowedHosts: ["images.example.com"] },
       defaults: { logo: "" },
       layout: { kind: "image", bind: { src: "logo" } },
     };
@@ -416,19 +416,19 @@ describe("dynamic image lifetime", () => {
     for (let index = 0; index < 127; index++)
       pinned.push(
         await assets.prepareImagePatch(
-          { logo: `https://images.example/image-${index}.png` },
+          { logo: `https://images.example.com/image-${index}.png` },
           rendered.imageBindings,
           scene,
         ),
       );
     const admitted = assets.prepareImagePatch(
-      { logo: "https://images.example/pending.png" },
+      { logo: "https://images.example.com/pending.png" },
       rendered.imageBindings,
       scene,
     );
     await started;
     const rejected = assets.prepareImagePatch(
-      { logo: "https://images.example/too-late.png" },
+      { logo: "https://images.example.com/too-late.png" },
       rendered.imageBindings,
       scene,
     );

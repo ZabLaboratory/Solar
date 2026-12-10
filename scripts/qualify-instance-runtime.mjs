@@ -5,6 +5,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createServer } from "vite";
 import { createServer as createHttpServer } from "node:http";
+import { createLocalHttpsServer } from "./lib/local-https.mjs";
 
 const values = Object.fromEntries(
   process.argv.slice(2).reduce((pairs, value, index, array) => {
@@ -56,7 +57,16 @@ const server = await createServer({
 const httpServer = createHttpServer(server.middlewares);
 const imageFixtures = new Map();
 const imageRequests = [];
-const imageServer = createHttpServer(async (request, response) => {
+// Image fixtures are served over local self-signed HTTPS, not plain HTTP:
+// since the LSDP/2.0 freeze Solar refuses `http:` image URLs before fetch,
+// an `http://127.0.0.1` fixture server would make every remote-image case
+// fail at the gate instead of qualifying the runtime. The cert lives in the
+// harness cache dir and is trusted only by this run's browser context
+// (`ignoreHTTPSErrors` below). The Vite page itself stays plain HTTP —
+// only fetched images are subject to the `https:` rule.
+const imageServer = createLocalHttpsServer(
+  resolve(import.meta.dirname, "../.cache/qualify-instance-runtime"),
+  async (request, response) => {
   response.setHeader("Access-Control-Allow-Origin", "*");
   response.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
   response.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -109,7 +119,14 @@ try {
       "--disable-renderer-backgrounding",
     ],
   });
-  page = await browser.newPage({ viewport: { width: 1100, height: 500 } });
+  // Trust the harness's self-signed cert for this context only: the
+  // qualification page fetches its image fixtures from the local HTTPS
+  // server above. No other origin is affected.
+  const context = await browser.newContext({
+    viewport: { width: 1100, height: 500 },
+    ignoreHTTPSErrors: true,
+  });
+  page = await context.newPage();
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto(
     `http://127.0.0.1:${address.port}/tests/browser/instance-runtime.html${contextOnly ? "?context-only=1" : ""}`,
@@ -119,7 +136,7 @@ try {
   );
   await page.evaluate((origin) => {
     window.__INSTANCE_IMAGE_ORIGIN__ = origin;
-  }, `http://127.0.0.1:${imageAddress.port}`);
+  }, `https://127.0.0.1:${imageAddress.port}`);
   const result = await page.evaluate(() =>
     Promise.race([
       window.runQualification(),

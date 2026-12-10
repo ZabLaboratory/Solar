@@ -1,6 +1,24 @@
 import { strictJSON } from "./strict-json.js";
 import { LSDPError, deferred } from "./error.js";
-export const WIRE = "LSDP-TCP/2.0-draft2";
+/**
+ * LSDP/2.0 HELLO wire name (D-15, correction 2026-12-10, décision
+ * Mathias) : valeur **`lsdp/2.0-tcp`** — envoyée dans le HELLO de ce
+ * client. La valeur `lsdp.v2` (gel du 2026-12-09) est renversée :
+ * `lsdp/2.0-tcp` est le wire TCP, `lsdp.v2-ws` reste le token du
+ * binding WS JSON texte (§4). Fenêtre D-15 FERMÉE (étape 5,
+ * 2026-12-10) : seul `lsdp/2.0-tcp` est accepté en entrée ;
+ * `lsdp.v2`, `draft2` et `LSDP-TCP/2.0-draft2` sont rejetés
+ * (INCOMPATIBLE_WIRE). Voir docs/adr/ADR-003-lsdp-tcp-only.md.
+ * Le sous-protocole `lsdp.v2.draft2` ci-dessous n'est PAS renommé :
+ * le `lsdp.v2-ws` gelé est du texte JSON, framing différent du
+ * binaire actuel. Renommer sans le client texte-JSON (B1) offrirait
+ * un binding que ce client ne sait pas honorer.
+ */
+export const WIRE = "lsdp/2.0-tcp";
+/** Seul `lsdp/2.0-tcp` est accepté (fenêtre D-15 fermée, étape 5, 2026-12-10). */
+export function acceptsHelloWire(wire) {
+  return wire === WIRE;
+}
 const DEFAULT = {
   frameBytes: 65536,
   windowBytes: 1048576,
@@ -68,6 +86,7 @@ export class BrowserLSDP {
     this.channel = 1;
     this.sendSequence = 0;
     this.receiveSequence = 0;
+    this.wire = WIRE;
     this.buffer = new Uint8Array();
     this.pendingBytes = 0;
     this.closed = false;
@@ -156,11 +175,12 @@ export class BrowserLSDP {
       if (this.remote || channel !== 0 || id !== 0n) throw new LSDPError("INVALID_HELLO");
       const hello = strictJSON(decoder.decode(body));
       if (
-        hello.wire !== WIRE ||
+        !acceptsHelloWire(hello.wire) ||
         hello.role !== "server" ||
         Object.keys(DEFAULT).some((k) => !Object.hasOwn(hello.limits ?? {}, k))
       )
         throw new LSDPError("INCOMPATIBLE_WIRE");
+      this.wire = hello.wire;
       this.remote = limits(hello.limits);
       this.credit = this.remote.windowBytes;
       this.profiles = hello.profiles ?? [];

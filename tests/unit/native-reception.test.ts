@@ -171,6 +171,49 @@ describe("Solar-owned shared receiver settings", () => {
   });
 });
 
+describe("orion/state scene control wiring", () => {
+  const registry = {
+    version: 1 as const,
+    lanes: { program: { target: "scene" } },
+    scenes: { "native-burst": {} },
+    counterKey: "__lit.text.title",
+    counterTotal: 512,
+  };
+  it("refuses to start without the orion/state resource", async () => {
+    const server = new SolarReceptionServer({
+      origins: ["http://127.0.0.1:8099"],
+      resources: {
+        scene: { type: "solar.lsml/1" as const, initial: null },
+      },
+    });
+    await expect(server.startOrionSceneControl({ registry })).rejects.toThrow(
+      "ORION_SCENE_CONTROL_RESOURCE_REQUIRED",
+    );
+    expect(server.status().orionSceneControl).toBe(false);
+  });
+  it("refuses an ambiguous resolver and a server that is not started", async () => {
+    const server = new SolarReceptionServer({
+      origins: ["http://127.0.0.1:8099"],
+      resources: {
+        scene: { type: "solar.lsml/1" as const, initial: null },
+        "orion/state": { type: "orion.state/1" as const, initial: {} },
+      },
+    });
+    await expect(
+      server.startOrionSceneControl({
+        registry,
+        resolveScene: async () => null,
+        sceneLibrary: {} as never,
+      }),
+    ).rejects.toThrow("ORION_SCENE_CONTROL_RESOLVER_AMBIGUOUS");
+    await expect(server.startOrionSceneControl({ registry })).rejects.toThrow(
+      "LSDP_NOT_READY",
+    );
+    await expect(server.stopOrionSceneControl()).resolves.toBeUndefined();
+    expect(server.status().orionSceneControl).toBe(false);
+  });
+});
+
 describe("current native reception reads", () => {
   const target = "solar/composition";
   const seed = {

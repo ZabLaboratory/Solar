@@ -35,6 +35,12 @@ export function requireLSML(value: unknown): LSMLDocument {
   return document;
 }
 
+// D-7 (gel LSDP/2.0): `__lit.*` is reserved, seeded only via
+// `bundle.defaults`. This patcher only ever forwards values already present
+// in the incoming bundle's `defaults` (the seeder, `patch[key] =
+// next.defaults?.[key]`); it can never invent or take an adapter-supplied
+// `__lit.*` value — an operation carrying a foreign value is ignored in
+// favour of the seeder value. Merge awaits Mathias's D-7 confirmation.
 export function defaultsPatch(
   operations: Operation[],
   next: LSMLDocument,
@@ -85,6 +91,73 @@ const MAX_RUNTIME_IMAGE_ASSETS = 128;
 const MAX_RUNTIME_IMAGE_BYTES = 64 * 1024 * 1024;
 const MAX_RUNTIME_IMAGE_ASSET_BYTES = 8 * 1024 * 1024;
 const MAX_CONCURRENT_IMAGE_REQUESTS = 8;
+
+/**
+ * D-11 corpus (#42): an `allowedHosts` entry must name a public DNS host.
+ * Rejected: IP literals (v4, v6, exotic encodings such as `0x7f.0.0.1`
+ * or a bare integer), mono-labels, special-use suffixes (`.localhost`,
+ * `.invalid`, `.test`, `.example`, `.local`, `.home.arpa`, `.internal`,
+ * `.localdomain`, `.lan`, `.corp`, `.home`), and structurally dead
+ * entries (port, userinfo, wildcard, space, empty). An invalid entry is
+ * ignored — it never matches — so a bundle cannot smuggle a rejected
+ * host past the gate by listing it. Matching itself stays exact
+ * (`hosts.includes(url.hostname)`, D-3).
+ */
+const SPECIAL_USE_SUFFIXES = [
+  "localhost",
+  "invalid",
+  "test",
+  "example",
+  "local",
+  "home.arpa",
+  "internal",
+  "localdomain",
+  "lan",
+  "corp",
+  "home",
+];
+
+export function isValidAllowedHostEntry(entry: unknown): boolean {
+  if (typeof entry !== "string") return false;
+  const host = entry.toLowerCase();
+  if (host.length === 0 || host.length > 253) return false;
+  if (
+    host.includes(":") ||
+    host.includes("/") ||
+    host.includes("@") ||
+    host.includes(" ") ||
+    host.includes("*") ||
+    host.includes("?") ||
+    host.includes("#")
+  )
+    return false;
+  const labels = host.split(".");
+  if (labels.length < 2) return false;
+  if (
+    labels.some(
+      (label) =>
+        label.length === 0 ||
+        label.length > 63 ||
+        !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label),
+    )
+  )
+    return false;
+  if (labels.every((label) => /^(0x[0-9a-f]+|\d+)$/.test(label))) return false;
+  if (
+    SPECIAL_USE_SUFFIXES.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    )
+  )
+    return false;
+  return true;
+}
+
+function allowedHosts(document: LSMLDocument): string[] {
+  const hosts = (document.assets as { allowedHosts?: unknown } | undefined)
+    ?.allowedHosts;
+  if (!Array.isArray(hosts)) return [];
+  return hosts.filter(isValidAllowedHostEntry) as string[];
+}
 
 type DynamicImageEntry = {
   path: string;
@@ -149,6 +222,27 @@ export function visionTextPatch(
   return result;
 }
 
+/** D-6 (gel LSDP/2.0): a static field and its `bind.*` twin are mutually exclusive. */
+function exclusiveOrThrow(
+  node: Record<string, unknown>,
+  staticField: string,
+  bindField: string,
+): void {
+  const bind = node.bind as Record<string, unknown> | undefined;
+  const hasBind =
+    bind != null &&
+    bind[bindField] !== undefined &&
+    bind[bindField] !== null;
+  const hasStatic = node[staticField] !== undefined && node[staticField] !== null;
+  if (hasBind && hasStatic) {
+    const nodeId =
+      typeof node.id === "string" ? node.id : "(no id)";
+    throw new Error(
+      `D-6: ${JSON.stringify({ nodeId, field: `${staticField}/bind.${bindField}`, reason: "static and bind are mutually exclusive" })}`,
+    );
+  }
+}
+
 function prepareTextBindings(variant: LSMLDocument): Record<string, string> {
   const bindings: Record<string, string> = Object.create(null);
   const defaults = { ...variant.defaults };
@@ -161,6 +255,7 @@ function prepareTextBindings(variant: LSMLDocument): Record<string, string> {
     if (!value || typeof value !== "object") return;
     const node = value as Record<string, unknown>;
     if (node.kind === "text" || node.type === "text") {
+      exclusiveOrThrow(node, "value", "value");
       const bind = node.bind as Record<string, unknown> | undefined;
       const path = bind?.value;
       // Repeater row bindings belong to the row context, not scene defaults.
@@ -215,11 +310,23 @@ export class NativeSceneAssets {
     private readonly hostImages?: SceneImageAssetsProvider,
     private readonly onImages?: (started: number) => void,
   ) {
-    if (
-      !("provenance" in origin) &&
-      (origin.sceneId !== origin.blueManifest.scene_id ||
-        origin.sceneVersion !== origin.blueManifest.scene_version ||
-        origin.revision !== origin.blueManifest.scene_revision)
+    if ("provenance" in origin) {
+      // Local authoring: the marker alone never suffices. Re-verify the
+      // integrity claim at the point of use — the source digest must match
+      // the delivered bytes and the scene version must be well-formed.
+      // This is integrity, not authentication: only a verified signed
+      // capsule admits a scene to the antenna (see signed-capsule.ts).
+      if (
+        origin.sourceDigest !==
+          `sha256:${bytesToHex(sha256(origin.data))}` ||
+        !/^sha256:[a-f0-9]{64}$/.test(origin.sceneVersion)
+      ) {
+        throw new Error("Local authoring source integrity mismatch.");
+      }
+    } else if (
+      origin.sceneId !== origin.blueManifest.scene_id ||
+      origin.sceneVersion !== origin.blueManifest.scene_version ||
+      origin.revision !== origin.blueManifest.scene_revision
     ) {
       throw new Error("Native source Blue manifest identity mismatch.");
     }
@@ -271,7 +378,9 @@ export class NativeSceneAssets {
         format === "svg+xml" ? "svg" : format === "jpeg" ? "jpg" : format;
       return this.admitDynamicImage(bytes, extension);
     }
-    if (typeof value !== "string" || !/^https?:\/\//.test(value)) {
+    if (typeof value === "string" && value.startsWith("http://"))
+      throw new Error("Scene image scheme is not allowed: http:");
+    if (typeof value !== "string" || !/^https:\/\//.test(value)) {
       const bytes = typeof value === "string" ? this.files[value] : undefined;
       return {
         path: String(value),
@@ -280,9 +389,7 @@ export class NativeSceneAssets {
       };
     }
     const url = new URL(value);
-    const hosts =
-      (document.assets as { allowedHosts?: string[] } | undefined)
-        ?.allowedHosts ?? [];
+    const hosts = allowedHosts(document);
     if (url.username || url.password || !hosts.includes(url.hostname))
       throw new Error(`Scene image host is not allowed: ${url.hostname}`);
     const cached = this.remote.get(value);
@@ -343,8 +450,8 @@ export class NativeSceneAssets {
           );
         const finalURL = new URL(response?.url || url.href);
         if (
-          !hosts.includes(finalURL.hostname) ||
-          !["http:", "https:"].includes(finalURL.protocol)
+          finalURL.protocol !== "https:" ||
+          !hosts.includes(finalURL.hostname)
         )
           throw new Error("Scene image redirect host is not allowed.");
         const type =
@@ -602,6 +709,7 @@ export class NativeSceneAssets {
       if (!value || typeof value !== "object") return;
       const node = value as Record<string, unknown>;
       if (node.kind === "image" || node.type === "image") {
+        exclusiveOrThrow(node, "src", "src");
         const bind = node.bind as Record<string, unknown> | undefined;
         const path = bind?.src;
         if (typeof path === "string" && Object.hasOwn(defaults, path)) {

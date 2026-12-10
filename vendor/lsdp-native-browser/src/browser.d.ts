@@ -2,6 +2,10 @@ export interface IncomingContext {
   metadata: { profile?: string; target?: string };
   signal: AbortSignal;
 }
+/** HELLO wire (D-15, correction 2026-12-10: `lsdp/2.0-tcp`) sent by the vendored client. */
+export const WIRE: string;
+/** True when a server HELLO `wire` is accepted: only `lsdp/2.0-tcp` (D15 window closed, step 5, 2026-12-10). */
+export function acceptsHelloWire(wire: string): boolean;
 export class BrowserLSDP {
   constructor(url: string, options?: {
     authToken?: string;
@@ -14,6 +18,12 @@ export class BrowserLSDP {
     onIncomingFailed?: (context: IncomingContext, error: Error) => void;
     onClose?: (error: Error) => void;
   };
+  /**
+   * Wire name negotiated in the server HELLO (`WIRE`).
+   * Optional: worker-based peers (`NativeWorkerClient`) speak the same
+   * protocol but do not expose the negotiated name.
+   */
+  wire?: string;
   readonly ready: Promise<void>;
   transaction(value: unknown, options?: { signal?: AbortSignal }): Promise<unknown>;
   close(): void;

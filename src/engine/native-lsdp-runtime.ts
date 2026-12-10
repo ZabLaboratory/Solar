@@ -357,6 +357,13 @@ export class NativeLsdpRuntime {
       (snapshot) => {
         this.snapshot = snapshot;
       },
+      // Resume (D-2): after a reconnect the runtime still holds its last
+      // verified hash and seq, so it can ask the server to replay the
+      // missed deltas instead of re-reading the whole snapshot. The
+      // helper falls back to the snapshot path on any resume failure.
+      this.options.nativeLSDP.resume === true && this.sequence !== null
+        ? { sinceSequence: this.sequence }
+        : undefined,
     );
   }
 
@@ -505,6 +512,10 @@ export class NativeLsdpRuntime {
           detail: { target: resource, reason: resync.reason },
         }),
       );
+      // A resync (scene_changed, gap) invalidates the cached sequence:
+      // re-subscribing with the old `since_sequence` would ask the
+      // server to replay across a boundary it cannot cross.
+      this.sequence = null;
       await this.readSubscribe(peer, signal);
       check();
       return { level: "received" };
