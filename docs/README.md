@@ -4,8 +4,13 @@
 > qualified locally, not yet integrated into Prism.** Local qualification
 > verdict (5 October 2026): `PASS_LOCAL_READY_FOR_PRISM_INTEGRATION` —
 > ready for Prism integration, not a production claim.
-> Solar is the host-side LSDP client; Vision is the only renderer — one
-> render path, not two engines.
+> Solar is the host-side LSDP client; Retina — the PC/desktop carrier of
+> Vision, the umbrella name for LSML rendering (decision 2026-12-11) — is
+> the only renderer on this path: one render path, not two engines. Iris
+> is Vision's Android mobile carrier (in `lumencast-vision`, also the base
+> for building other apps); it is outside the Solar path. Existing
+> technical identifiers (`public/vision/`, `presentation=vision`, file and
+> contract names) are unchanged until renamed in code.
 
 Start here: [README](../README.md) (status, what Solar is / is not,
 ecosystem placement), then this index.
@@ -15,8 +20,8 @@ flowchart LR
   Canvas[ZabCanvas: source + assets + Blue manifest] --> Solar[Solar: LSDP client, pinned acquisition]
   Orion[Orion: executes Blue, publishes LSML] --> LSDP[native LSDP server]
   LSDP --> Solar
-  Solar --> Vision[Vision: LSML/LSMLZ admission, retained GPU render]
-  Vision --> Front[complete front canvas: CEF / Prism / Pulsar]
+  Solar --> Retina[Retina (Vision PC): LSML/LSMLZ admission, retained GPU render]
+  Retina --> Front[complete front canvas: CEF / Prism / Pulsar]
 ```
 
 ## Architecture
@@ -40,7 +45,7 @@ flowchart LR
 | Document | What it is |
 |---|---|
 | [adr/001-dual-build-host-bundle.md](adr/001-dual-build-host-bundle.md) | **Historical** — dual build (library + host bundle), 2026-06-08. Describes a prior implementation, not the current runtime. |
-| [adr/ADR-002-solar-vision-single-render-path.md](adr/ADR-002-solar-vision-single-render-path.md) | **Current** — one render path: Solar hosts, Vision renders |
+| [adr/ADR-002-solar-vision-single-render-path.md](adr/ADR-002-solar-vision-single-render-path.md) | **Current** — one render path: Solar hosts, Retina (Vision PC carrier) renders |
 | [adr/ADR-003-lsdp-tcp-only.md](adr/ADR-003-lsdp-tcp-only.md) | **Current, unresolved divergence** — Solar speaks LSDP-TCP/2.0-draft2, not LSDP/1 |
 
 ## Contracts
@@ -48,7 +53,7 @@ flowchart LR
 | Document | What it is |
 |---|---|
 | [contracts/lsdp-native-contract.md](contracts/lsdp-native-contract.md) | LSDP-native contract as used by Solar |
-| [contracts/solar-vision-host-contract-v1.md](contracts/solar-vision-host-contract-v1.md) | Solar ↔ Vision host contract v1 |
+| [contracts/solar-vision-host-contract-v1.md](contracts/solar-vision-host-contract-v1.md) | Solar ↔ Retina (Vision PC carrier) host contract v1 (file name unchanged) |
 
 ## Runbooks
 
@@ -77,7 +82,7 @@ come from the 5 October 2026 campaign.
 
 ## What lives elsewhere
 
-- Vision (the only renderer): [Lumencast/lumencast-vision](https://github.com/Lumencast/lumencast-vision) — its own [`docs/`](https://github.com/Lumencast/lumencast-vision/tree/main/docs).
+- Vision (LSML rendering umbrella — Retina PC/desktop carrier, Iris Android mobile carrier): [Lumencast/lumencast-vision](https://github.com/Lumencast/lumencast-vision) — its own [`docs/`](https://github.com/Lumencast/lumencast-vision/tree/main/docs).
 - LSDP/1 and LSML specifications: [Lumencast/lumencast-protocol](https://github.com/Lumencast/lumencast-protocol).
 - Native LSDP server: [Lumencast/lumencast-lsdp-native](https://github.com/Lumencast/lumencast-lsdp-native).
 - Blue execution: [ZabLaboratory/Orion](https://github.com/ZabLaboratory/Orion).

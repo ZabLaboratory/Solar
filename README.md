@@ -1,6 +1,15 @@
 # Solar
 
-**Client LSDP côté hôte pour les scènes versionnées — Prism preview, contrôle on-air et sources navigateur CEF de Pulsar. Vision est le seul moteur de rendu ; Solar l'héberge.**
+**Client LSDP côté hôte pour les scènes versionnées — Prism preview, contrôle on-air et sources navigateur CEF de Pulsar. Retina, porteur PC/desktop de Vision (chapeau maître du rendu LSML), est le seul moteur de rendu de ce chemin ; Solar l'héberge.**
+
+> **Nommage (décision 2026-12-11) :** **Vision** est le chapeau maître du
+> rendu LSML. Son porteur PC/desktop — celui que Solar héberge, présenté
+> jusqu'ici simplement comme « Vision » — s'appelle **Retina**. Son porteur
+> mobile Android, base pour construire d'autres apps, s'appelle **Iris**
+> (dans [Lumencast/lumencast-vision](https://github.com/Lumencast/lumencast-vision)).
+> Les identifiants techniques existants (`public/vision/`,
+> `presentation=vision`, noms de fichiers et de contrats) sont inchangés
+> tant qu'ils n'ont pas été renommés dans le code.
 
 ## Statut
 
@@ -19,11 +28,11 @@ Solar est le client LSDP côté hôte de la plateforme Zab. Le serveur LSDP nati
 fournit l'identité de scène faisant autorité (`scene_version` = hash de la
 révision publiée) et l'état feuille en direct ; Solar récupère la révision
 LSMLZ **exacte** correspondante auprès de ZabCanvas, avec son manifeste Blue
-épinglé, et la monte dans Vision. Un changement de scène est une transition
+épinglé, et la monte dans Retina. Un changement de scène est une transition
 d'état LSDP, pas un re-rendu compilé.
 
 Une fois la mutation reçue sur LSDP, Solar la vérifie et l'applique, puis
-Vision la rend. Ce contrat de mutation est indépendant de son producteur :
+Retina la rend. Ce contrat de mutation est indépendant de son producteur :
 aucune requête Orion, aucun accusé producteur, aucune projection `x-orion`
 n'est requise. Les événements de réception et de présentation de Solar
 identifient la transaction et l'état natifs ; ils ne portent pas de
@@ -32,8 +41,9 @@ contrat séparé.
 
 ## Ce que ce n'est pas
 
-- **Pas un second moteur de rendu.** Vision est le seul moteur ; Solar
-  l'héberge. Il n'y a qu'un seul chemin de rendu.
+- **Pas un second moteur de rendu.** Retina (porteur PC/desktop de
+  Vision) est le seul moteur de ce chemin ; Solar l'héberge. Il n'y a
+  qu'un seul chemin de rendu côté PC.
 - Solar ne compile pas Blue, ne demande ni ne rend de bundle de scène
   compilé, et ne retient pas d'arbre React. L'ancien renderer React, le
   chemin bundle compilé, l'atlas/overlay et le sideband de prévisualisation
@@ -52,7 +62,8 @@ Figma (lumencast-figma) → LSML / LSMLZ
   → ZabCanvas (authoring, révisions, capsules signées, bundles LSMLZ)
   → Orion (exécute Blue, publie les mutations LSML sur LSDP natif)
   → Solar (client LSDP côté hôte, récupère la révision LSMLZ exacte par scene_version)
-  → Vision (parse LSML/LSMLZ, scène retained, rendu GPU)
+  → Vision — Retina, porteur PC/desktop (parse LSML/LSMLZ, scène retained, rendu GPU)
+     (Iris, porteur mobile Android de Vision, est l'autre porteur ; hors chemin Solar)
   → canvas frontal complet pour CEF / Prism preview / Pulsar on-air
 ```
 
@@ -61,7 +72,8 @@ Figma (lumencast-figma) → LSML / LSMLZ
 | ZabCanvas | Source : authoring, révisions, capsules signées, LSMLZ | Ne rend pas, n'exécute pas Blue |
 | Orion | Exécute Blue, publie les mutations LSML sur LSDP | Ne rend pas |
 | **Solar** | Client LSDP hôte, acquisition source épinglée, capture locale, peer streams receive-only, textures caméra | Ne rend pas, ne compile pas Blue, n'exécute pas Blue |
-| Vision | Seul moteur : parse LSML/LSMLZ, scène retained, layout, GPU | Ne fetch pas, ne parle pas LSDP, n'exécute pas Blue |
+| Vision / Retina | Vision = chapeau du rendu LSML ; Retina = son porteur PC/desktop, seul moteur de ce chemin : parse LSML/LSMLZ, scène retained, layout, GPU | Ne fetch pas, ne parle pas LSDP, n'exécute pas Blue |
+| Vision / Iris | Porteur mobile Android de Vision, base pour construire d'autres apps (dans `lumencast-vision`) | Hors chemin Solar / Prism / Pulsar décrit ici |
 | Prism | Station de contrôle, cible d'intégration de Solar | — |
 | Pulsar | Diffusion headless OBS, consommateur CEF du canvas frontal | Rejette encore surfaces / masques / blends non supportés |
 
@@ -72,7 +84,7 @@ Figma (lumencast-figma) → LSML / LSMLZ
 | `@zablab/solar` | **3.0.1** (`package.json`) |
 | Node | `>= 22.0.0` |
 | `@lumencast/protocol`, `@lumencast/canonical`, `@lumencast/runtime` | 0.18.2 |
-| Vision (assets JS/WASM épinglés) | révision source signée, SHA-256 dans `public/vision/vision-assets.json` |
+| Retina (assets JS/WASM épinglés, identifiants `vision` inchangés) | révision source signée, SHA-256 dans `public/vision/vision-assets.json` |
 | Wire LSDP | **LSDP-TCP/2.0-draft2** (serveur natif Rust), pas LSDP/1 WebSocket JSON |
 
 Attention : Solar parle LSDP-TCP/2.0-draft2, alors que la spec publiée
@@ -238,7 +250,7 @@ leur propre candidat, pas le runtime courant.
 
 ## Repos liés
 
-- [Lumencast/lumencast-vision](https://github.com/Lumencast/lumencast-vision) — le moteur Vision (Rust, GPU retained) que Solar héberge
+- [Lumencast/lumencast-vision](https://github.com/Lumencast/lumencast-vision) — Vision, chapeau du rendu LSML : Retina (porteur PC/desktop, Rust GPU retained) que Solar héberge, et Iris (porteur mobile Android)
 - [Lumencast/lumencast-protocol](https://github.com/Lumencast/lumencast-protocol) — spécifications LSDP/1 et LSML
 - [Lumencast/lumencast-lsdp-native](https://github.com/Lumencast/lumencast-lsdp-native) — serveur LSDP natif (LSDP-TCP/2.0-draft2) auquel Solar se connecte
 - [ZabLaboratory/Orion](https://github.com/ZabLaboratory/Orion) — runtime de show, exécute Blue et publie LSML sur LSDP
