@@ -6,6 +6,15 @@
   (historique — il décrit une implémentation antérieure, pas le runtime
   courant ; le conserver comme trace, ne pas s'en servir comme instruction).
 
+> **Amendement de nommage (décision 2026-12-11, sans changement de
+> décision) :** **Vision** est désormais le chapeau maître du rendu LSML.
+> Le porteur PC/desktop visé par cet ADR — présenté ci-dessous comme
+> « Vision » — s'appelle **Retina** ; c'est lui que Solar héberge. **Iris**
+> est le porteur mobile Android de Vision (dans `lumencast-vision`, base
+> pour construire d'autres apps) et n'est pas dans le périmètre de Solar.
+> Le corps de l'ADR ci-dessous est conservé tel quel comme trace de la
+> décision ; seuls les noms de porteur ont changé.
+
 ## Contexte
 
 Le rapport d'analyse initial (8 décembre 2026) posait comme risque n°1 du

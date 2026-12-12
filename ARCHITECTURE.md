@@ -4,8 +4,11 @@
 > dernier commit lu en phase 1 : `1bbb975d` (2026-12-08, docs), dernier commit
 > fonctionnel 2026-11-21 (PR #90). Actif, qualifié localement
 > (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`, 5 octobre 2026), pas encore
-> intégré à Prism. Solar est le client LSDP côté hôte ; Vision est le seul
-> moteur de rendu — un seul chemin de rendu, pas deux moteurs.
+> intégré à Prism. Solar est le client LSDP côté hôte ; Retina, porteur
+> PC/desktop de Vision (chapeau maître du rendu LSML, décision 2026-12-11),
+> est le seul moteur de rendu de ce chemin — un seul chemin de rendu, pas
+> deux moteurs. Iris est le porteur mobile Android de Vision (dans
+> `lumencast-vision`) ; il est hors du chemin Solar.
 
 ## Principe
 
@@ -24,8 +27,8 @@ flowchart LR
   Scenes --> Runtime[engine: lifecycle + coordinated presentation]
   Native --> Runtime
   Captures[sources + peer-viewer: local/remote capture] --> Runtime
-  Runtime --> Vision[Vision: LSML + GPU]
-  Vision --> Front[complete front canvas for CEF]
+  Runtime --> Retina[Retina (Vision PC): LSML + GPU]
+  Retina --> Front[complete front canvas for CEF]
 ```
 
 ## Responsabilités et frontières d'extension
@@ -61,7 +64,7 @@ capacités, le renouvellement de credentials et la politique de stockage
 durable par compte restent des responsabilités de l'hôte.
 
 L'application des mutations et le rendu commencent à la frontière de
-réception LSDP native. Solar vérifie / applique l'état reçu et Vision le
+réception LSDP native. Solar vérifie / applique l'état reçu et Retina le
 présente sans lire l'état de contrôle producteur ni attendre Orion. Les
 événements de mutation portent l'identité native et la progression de
 présentation, sans projections producteur. La coordination explicite de la
@@ -69,7 +72,8 @@ sélection de scène est séparée de ce contrat.
 
 ## Propriété du code (vérifié 2026-12-08, CLAUDE.md)
 
-- `src/engine/vision-presenter.ts` — cycle de vie du canvas Vision,
+- `src/engine/vision-presenter.ts` — cycle de vie du canvas Retina
+  (identifiants `vision-*` inchangés),
   patches, redimensionnement, appels de texture live.
 - `src/engine/native-lsdp-runtime.ts` — snapshots de ressources natives,
   abonnements épinglés par hash, projection génération / session exacte,

@@ -4,12 +4,18 @@
 > Vision workspace v0.1.0. Contrat local, qualifié le 5 octobre 2026
 > (`PASS_LOCAL_READY_FOR_PRISM_INTEGRATION`). Pas une preuve de production.
 
+> **Nommage (décision 2026-12-11) :** **Vision** est le chapeau maître du
+> rendu LSML ; la partie « Vision (moteur) » de ce contrat est son porteur
+> PC/desktop, **Retina**. **Iris**, porteur mobile Android de Vision (dans
+> `lumencast-vision`), n'est pas partie à ce contrat hôte. Le nom de
+> fichier et les identifiants `vision` / `public/vision/` sont inchangés.
+
 ## 1. Parties et responsabilités
 
 | Partie | Possède | Ne possède pas |
 |---|---|---|
 | Solar (hôte) | Connexion LSDP native ; acquisition source exacte ; manifeste Blue ; capture locale ; peer streams receive-only ; textures caméra | Rendu ; parsing LSML ; layout ; exécution Blue |
-| Vision (moteur) | Parsing LSML / LSMLZ ; scène retained ; layout ; texte ; assets ; rendu GPU retained ; renderer CPU de référence | Fetch ; LSDP ; exécution Blue ; capture |
+| Retina (porteur PC/desktop de Vision) | Parsing LSML / LSMLZ ; scène retained ; layout ; texte ; assets ; rendu GPU retained ; renderer CPU de référence | Fetch ; LSDP ; exécution Blue ; capture |
 
 ## 2. Acquisition de la source (fail-closed)
 
